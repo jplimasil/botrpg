@@ -4,11 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const docsByPath = new Map<string, Array<{ id: string; data: () => unknown }>>();
 const docByPath = new Map<string, { exists: () => boolean; data: () => unknown }>();
 
+/** Sem rede, o SDK web responde do cache local (vazio) em getDocs/getDoc; só as versões FromServer falham. */
+let offline = false;
+const missing = { exists: () => false, data: () => undefined };
+const unavailable = () => Promise.reject(Object.assign(new Error("Failed to get documents from server"), { code: "unavailable" }));
 vi.mock("firebase/firestore", () => ({
   collection: (_db: unknown, ...parts: string[]) => parts.join("/"),
   doc: (_db: unknown, ...parts: string[]) => parts.join("/"),
-  getDocs: async (path: string) => ({ docs: docsByPath.get(path) ?? [] }),
-  getDoc: async (path: string) => docByPath.get(path) ?? { exists: () => false, data: () => undefined },
+  getDocs: async (path: string) => ({ docs: offline ? [] : (docsByPath.get(path) ?? []) }),
+  getDoc: async (path: string) => (offline ? missing : (docByPath.get(path) ?? missing)),
+  getDocsFromServer: async (path: string) => (offline ? unavailable() : { docs: docsByPath.get(path) ?? [] }),
+  getDocFromServer: async (path: string) => (offline ? unavailable() : (docByPath.get(path) ?? missing)),
 }));
 vi.mock("../../firebase.js", () => ({ db: {} }));
 
@@ -19,6 +25,7 @@ const grid = { cols: 10, rows: 8, cell: 64, scale: null, showCoords: true };
 beforeEach(() => {
   docsByPath.clear();
   docByPath.clear();
+  offline = false;
 });
 
 describe("load", () => {
@@ -42,6 +49,13 @@ describe("load", () => {
     expect(r.elements.map((e) => e.id).sort()).toEqual(["m1", "m2"]);
     expect(r.characters.get("c1")).toEqual({ name: "Akira", retrato: undefined });
     expect(r.characters.has("c2")).toBe(false);
+  });
+
+  it("sem conexão falha em vez de fingir que não há cenários nem elementos", async () => {
+    docsByPath.set("scenarios", [{ id: "s1", data: () => ({ name: "Taverna", grid, elementCount: 0, rev: 1 }) }]);
+    offline = true;
+    await expect(listScenarios()).rejects.toThrow();
+    await expect(loadScenarioData({ id: "s1", name: "Taverna", grid, elementCount: 3, rev: 1 })).rejects.toThrow();
   });
 
   it("converte retrato WebP para PNG (o resvg não desenha WebP)", async () => {
