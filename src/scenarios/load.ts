@@ -3,6 +3,7 @@ import { db } from "../firebase.js";
 import type { CharacterInfo } from "../render/kit/board/elements/markerUtils.js";
 import type { Scenario, ScenarioElement } from "../render/kit/model/types.js";
 import { validateElement, validateScenario } from "../render/kit/model/validate.js";
+import { toRenderablePortrait } from "../render/portraits.js";
 import { withTimeout } from "../util/withTimeout.js";
 
 const TIMEOUT_MS = 10_000;
@@ -27,7 +28,7 @@ async function loadCharacter(id: string): Promise<CharacterInfo | null> {
   if (!snap.exists()) return null;
   const data = snap.data() as { name?: unknown; retrato?: unknown };
   const name = typeof data.name === "string" && data.name.trim() ? data.name : "Personagem";
-  const retrato = typeof data.retrato === "string" && data.retrato.startsWith("data:image/") ? data.retrato : undefined;
+  const retrato = await toRenderablePortrait(typeof data.retrato === "string" ? data.retrato : undefined);
   return { name, retrato };
 }
 

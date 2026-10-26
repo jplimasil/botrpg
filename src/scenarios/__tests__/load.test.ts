@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const docsByPath = new Map<string, Array<{ id: string; data: () => unknown }>>();
@@ -41,5 +42,15 @@ describe("load", () => {
     expect(r.elements.map((e) => e.id).sort()).toEqual(["m1", "m2"]);
     expect(r.characters.get("c1")).toEqual({ name: "Akira", retrato: undefined });
     expect(r.characters.has("c2")).toBe(false);
+  });
+
+  it("converte retrato WebP para PNG (o resvg não desenha WebP)", async () => {
+    const webp = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#ff0000" } }).webp().toBuffer();
+    docsByPath.set("scenarios/s1/elements", [
+      { id: "m1", data: () => ({ type: "marker", z: 1, rev: 1, updatedBy: "x", geometry: { x: 1, y: 1 }, style: { shape: "circle", size: 1, fill: "#2f6fd6", stroke: "#111111", strokeWidth: 2 }, characterId: "c1" }) },
+    ]);
+    docByPath.set("characters/c1", { exists: () => true, data: () => ({ name: "Aya", retrato: `data:image/webp;base64,${webp.toString("base64")}` }) });
+    const r = await loadScenarioData({ id: "s1", name: "T", grid, elementCount: 1, rev: 1 });
+    expect(r.characters.get("c1")?.retrato?.startsWith("data:image/png;base64,")).toBe(true);
   });
 });
