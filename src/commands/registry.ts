@@ -1,10 +1,13 @@
+import type { APIEmbed } from "discord.js";
+
 export interface ReplyOptions {
-  content: string;
+  content?: string;
+  embeds?: APIEmbed[];
   files?: { attachment: Buffer; name: string }[];
   allowedMentions?: { parse: ("users" | "roles" | "everyone")[]; repliedUser?: boolean };
 }
 
-/** Respostas ecoam texto do usuário e nomes de cenários: nunca podem mencionar ninguém. */
+/** Respostas ecoam texto do usuário e nomes vindos do Grimório: nunca podem mencionar ninguém. */
 const NO_MENTIONS = { parse: [], repliedUser: false } satisfies ReplyOptions["allowedMentions"];
 
 /** O mínimo de uma mensagem do discord.js que os comandos usam (facilita os testes). */
@@ -12,12 +15,18 @@ export interface MessageLike {
   author: { bot: boolean };
   content: string;
   channelId: string;
-  channel: { sendTyping(): Promise<unknown> };
+  channel: { sendTyping(): Promise<unknown>; send(options: ReplyOptions): Promise<unknown> };
   reply(options: ReplyOptions): Promise<unknown>;
 }
 
 export interface Command {
   name: string;
+  /** Outros nomes que chamam o mesmo comando (ex.: !help para !ajuda). */
+  aliases?: string[];
+  /** Como usar, mostrado no !ajuda (ex.: "!personagem <nome>"). */
+  usage: string;
+  description: string;
+  example: string;
   run(message: MessageLike, args: string): Promise<void>;
 }
 
@@ -26,7 +35,7 @@ const PREFIX = /^!(\S+)(?:\s+([\s\S]*))?$/;
 /** Prefixo "!", comandos sem diferenciar maiúsculas e espera por canal (repetições são ignoradas em silêncio). */
 export function createRegistry(commands: Command[], opts: { cooldownMs?: number } = {}) {
   const cooldownMs = opts.cooldownMs ?? 3000;
-  const byName = new Map(commands.map((c) => [c.name.toLowerCase(), c]));
+  const byName = new Map(commands.flatMap((c) => [c.name, ...(c.aliases ?? [])].map((n) => [n.toLowerCase(), c] as const)));
   const lastUse = new Map<string, number>();
 
   async function handle(message: MessageLike): Promise<void> {
@@ -44,7 +53,10 @@ export function createRegistry(commands: Command[], opts: { cooldownMs?: number 
       author: message.author,
       content: message.content,
       channelId: message.channelId,
-      channel: message.channel,
+      channel: {
+        sendTyping: () => message.channel.sendTyping(),
+        send: (options) => message.channel.send({ ...options, allowedMentions: NO_MENTIONS }),
+      },
       reply: (options) => message.reply({ ...options, allowedMentions: NO_MENTIONS }),
     };
     try {

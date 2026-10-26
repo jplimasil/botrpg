@@ -84,5 +84,11 @@ export function createCenarioCommand(deps: CenarioDeps): Command {
     }
   }
 
-  return { name: "cenario", run };
+  return {
+    name: "cenario",
+    usage: "!cenario <nome>",
+    description: "Imagem do cenário tático como ele está agora no Grimório.",
+    example: "!cenario floresta sombria",
+    run,
+  };
 }

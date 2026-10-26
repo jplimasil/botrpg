@@ -10,7 +10,7 @@ function fakeMessage(content: string, channelId = "ch1", bot = false) {
     author: { bot },
     content,
     channelId,
-    channel: { sendTyping: vi.fn(async () => undefined) },
+    channel: { sendTyping: vi.fn(async () => undefined), send: vi.fn(async () => undefined) },
     reply: vi.fn(async (r: Reply) => {
       replies.push(r);
       return undefined;
