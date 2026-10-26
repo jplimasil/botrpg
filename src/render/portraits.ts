@@ -9,14 +9,19 @@ const MAX_SIDE = 256;
 export async function toRenderablePortrait(retrato: string | undefined): Promise<string | undefined> {
   if (!retrato) return undefined;
   if (NATIVE.test(retrato)) return retrato;
-  const match = DATA_IMAGE.exec(retrato);
+  const png = await portraitPng(retrato);
+  return png ? `data:image/png;base64,${png.toString("base64")}` : undefined;
+}
+
+/** Retrato (data URL de qualquer formato de imagem) como arquivo PNG de até 256 px; inválido → undefined. */
+export async function portraitPng(retrato: string | undefined): Promise<Buffer | undefined> {
+  const match = retrato ? DATA_IMAGE.exec(retrato) : null;
   if (!match) return undefined;
   try {
-    const png = await sharp(Buffer.from(match[1], "base64"))
+    return await sharp(Buffer.from(match[1], "base64"))
       .resize(MAX_SIDE, MAX_SIDE, { fit: "inside", withoutEnlargement: true })
       .png()
       .toBuffer();
-    return `data:image/png;base64,${png.toString("base64")}`;
   } catch {
     return undefined;
   }

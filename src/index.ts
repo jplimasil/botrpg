@@ -1,8 +1,12 @@
 import "dotenv/config";
 import { Client, Events, GatewayIntentBits } from "discord.js";
+import { listCharacters, loadStatus } from "./characters/load.js";
+import { createAjudaCommand } from "./commands/ajuda.js";
 import { createCenarioCommand } from "./commands/cenario.js";
-import { createRegistry } from "./commands/registry.js";
+import { createCharacterCommands } from "./commands/personagem.js";
+import { createRegistry, type Command } from "./commands/registry.js";
 import { loadConfig } from "./config.js";
+import { portraitPng } from "./render/portraits.js";
 import { renderScenario } from "./render/renderScenario.js";
 import { listScenarios, loadScenarioData } from "./scenarios/load.js";
 
@@ -14,9 +18,12 @@ try {
   process.exit(1);
 }
 
-const registry = createRegistry([
+const commands: Command[] = [
+  ...createCharacterCommands({ list: listCharacters, loadStatus, portrait: portraitPng }),
   createCenarioCommand({ list: listScenarios, load: loadScenarioData, render: renderScenario }),
-]);
+];
+commands.push(createAjudaCommand(commands));
+const registry = createRegistry(commands);
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],

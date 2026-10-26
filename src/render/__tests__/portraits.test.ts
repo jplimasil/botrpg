@@ -1,9 +1,9 @@
 import { Resvg } from "@resvg/resvg-js";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { toRenderablePortrait } from "../portraits.js";
+import { portraitPng, toRenderablePortrait } from "../portraits.js";
 
-async function dataUrl(format: "webp" | "png" | "avif"): Promise<string> {
+async function dataUrl(format: "webp" | "png" | "avif" | "jpeg"): Promise<string> {
   const buf = await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 200, g: 30, b: 30 } } })
     .toFormat(format)
     .toBuffer();
@@ -41,5 +41,22 @@ describe("toRenderablePortrait", () => {
     expect(await toRenderablePortrait(undefined)).toBeUndefined();
     expect(await toRenderablePortrait("https://evil.example/x.png")).toBeUndefined();
     expect(await toRenderablePortrait("data:image/webp;base64,AAAA")).toBeUndefined();
+  });
+});
+
+describe("portraitPng", () => {
+  const PNG_SIGNATURE = "89504e47";
+
+  it("sempre entrega PNG de verdade (para anexar como retrato.png)", async () => {
+    for (const format of ["webp", "jpeg", "png"] as const) {
+      const out = await portraitPng(await dataUrl(format));
+      expect(out?.subarray(0, 4).toString("hex")).toBe(PNG_SIGNATURE);
+    }
+  });
+
+  it("nada quando não há retrato ou ele é inválido", async () => {
+    expect(await portraitPng(undefined)).toBeUndefined();
+    expect(await portraitPng("https://evil.example/x.png")).toBeUndefined();
+    expect(await portraitPng("data:image/webp;base64,AAAA")).toBeUndefined();
   });
 });
