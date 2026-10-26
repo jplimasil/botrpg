@@ -1,7 +1,11 @@
 export interface ReplyOptions {
   content: string;
   files?: { attachment: Buffer; name: string }[];
+  allowedMentions?: { parse: ("users" | "roles" | "everyone")[]; repliedUser?: boolean };
 }
+
+/** Respostas ecoam texto do usuário e nomes de cenários: nunca podem mencionar ninguém. */
+const NO_MENTIONS = { parse: [], repliedUser: false } satisfies ReplyOptions["allowedMentions"];
 
 /** O mínimo de uma mensagem do discord.js que os comandos usam (facilita os testes). */
 export interface MessageLike {
@@ -36,8 +40,15 @@ export function createRegistry(commands: Command[], opts: { cooldownMs?: number 
     const last = lastUse.get(key);
     if (last !== undefined && now - last < cooldownMs) return;
     lastUse.set(key, now);
+    const safe: MessageLike = {
+      author: message.author,
+      content: message.content,
+      channelId: message.channelId,
+      channel: message.channel,
+      reply: (options) => message.reply({ ...options, allowedMentions: NO_MENTIONS }),
+    };
     try {
-      await command.run(message, (match[2] ?? "").trim());
+      await command.run(safe, (match[2] ?? "").trim());
     } catch (err) {
       console.error(`Erro no comando !${command.name}:`, err);
     }

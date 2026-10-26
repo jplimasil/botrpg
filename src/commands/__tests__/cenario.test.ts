@@ -57,6 +57,16 @@ describe("!cenario", () => {
     expect(replies[0].content).toBe("🗺️ **Floresta Sombria** · 30×20 · 2 elementos · atualizado há 5 minutos");
   });
 
+  it("nunca deixa a resposta mencionar alguém (@everyone, @here, cargos, usuários)", async () => {
+    const { registry } = setup();
+    const { msg } = fakeMessage("!cenario @everyone");
+    await registry.handle(msg);
+    expect(msg.reply).toHaveBeenCalledWith(expect.objectContaining({ allowedMentions: { parse: [], repliedUser: false } }));
+    const { msg: ok } = fakeMessage("!cenario taverna", "ch2");
+    await registry.handle(ok);
+    expect(ok.reply).toHaveBeenCalledWith(expect.objectContaining({ allowedMentions: { parse: [], repliedUser: false } }));
+  });
+
   it("lista as opções quando o nome é ambíguo", async () => {
     const { registry } = setup();
     const { msg, replies } = fakeMessage("!cenario tav");
