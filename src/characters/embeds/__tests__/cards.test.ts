@@ -141,6 +141,20 @@ describe("!magias", () => {
     expect(field(cards, "💚 Cura (1)")).toBe("**Cura Leve** · Cura 1d8 · 2 energia");
   });
 
+  it("aceita efeito e descrição salvos como número (formato real do Firestore)", () => {
+    const ekom = normalizeCharacter({
+      id: "e",
+      name: "Ekom",
+      spells: [
+        { id: "x", name: "Explosão", damage: 15000, cost: { type: "energia", value: 100 } },
+        { id: "y", name: "Faísca", damage: 0, cost: { value: 0, type: "mana" }, description: 42 },
+      ],
+      backpack: [{ name: "Moeda rara", description: 3, quantity: 2 }],
+    });
+    expect(field(magiasCards(ekom), "⚔️ Ataque (2)")).toBe("**Explosão** · Dano 15.000 · 100 energia\n**Faísca** · 0 mana — 42");
+    expect(field(inventarioCards(ekom), "🎒 Mochila (1/12)")).toBe("• **Moeda rara** ×2 — 3");
+  });
+
   it("sem magias", () => {
     expect(magiasCards(vazio)[0].description).toBe("Vazio ainda não conhece magias.");
   });

@@ -5,7 +5,10 @@ import { coins, footer, MAX_DESCRIPTION, num, safe } from "./format.js";
 import { equippedCount } from "./personagem.js";
 import { packCards, type Section } from "./pack.js";
 
-const describe = (item: InventoryItem) => (item.description?.trim() ? ` — ${safe(item.description, MAX_DESCRIPTION)}` : "");
+const describe = (item: InventoryItem) => {
+  const text = safe(item.description, MAX_DESCRIPTION);
+  return text ? ` — ${text}` : "";
+};
 
 /** Equipamentos por slot, mochila e moedas. */
 export function inventarioCards(c: CharacterData, thumbnail?: string): APIEmbed[] {

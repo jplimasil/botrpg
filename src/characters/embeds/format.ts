@@ -28,9 +28,14 @@ export function bar({ current, max }: Resource): string {
   return `${"▰".repeat(filled)}${"▱".repeat(10 - filled)} ${num(current)}/${num(max)}`;
 }
 
-/** Texto vindo do Firestore: sem espaços nas pontas, cortado e sem markdown ativo. */
-export function safe(text: string, max = MAX_LINE): string {
-  return escapeMarkdown(clip(text.trim(), max), { maskedLink: true });
+/**
+ * Valor vindo do Firestore como texto: sem espaços nas pontas, cortado e sem markdown ativo.
+ * Aceita qualquer tipo, porque fichas antigas guardam números onde o tipo diz texto (ex.: dano 15000).
+ */
+export function safe(value: unknown, max = MAX_LINE): string {
+  const text = typeof value === "number" ? num(value) : typeof value === "string" ? value : value == null ? "" : String(value);
+  // Quebras de linha viram espaço: cada item ocupa uma linha só nas listas dos cartões.
+  return escapeMarkdown(clip(text.replace(/\s+/g, " ").trim(), max), { maskedLink: true });
 }
 
 export function plural(n: number, one: string, many: string): string {

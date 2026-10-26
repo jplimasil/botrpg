@@ -16,10 +16,10 @@ function line(s: Spell): string {
   const parts = [
     `**${safe(s.name)}**`,
     effect ? `${effect.label} ${safe(effect.value, 40)}` : "",
-    s.cost ? `${num(s.cost.value)} ${s.cost.type}` : "",
+    s.cost ? `${safe(s.cost.value, 20)} ${safe(s.cost.type, 20)}` : "",
   ].filter(Boolean);
-  const description = s.description?.trim() ? ` — ${safe(s.description, MAX_DESCRIPTION)}` : "";
-  return parts.join(" · ") + description;
+  const description = safe(s.description, MAX_DESCRIPTION);
+  return parts.join(" · ") + (description ? ` — ${description}` : "");
 }
 
 /** Magias conhecidas, agrupadas por categoria. */

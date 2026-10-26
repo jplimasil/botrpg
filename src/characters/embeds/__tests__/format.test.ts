@@ -19,6 +19,9 @@ describe("format", () => {
     expect(safe("*Aya*_ ~~x~~ ||y||")).toBe(String.raw`\*Aya\*\_ \~\~x\~\~ \|\|y\|\|`);
     expect(safe("[clique](https://x.y)")).toBe(String.raw`\[clique](https://x.y)`);
     expect(safe("  x  ")).toBe("x");
+    expect(safe("Ele fala sozinho\nnão estou maluco\n\n  fim")).toBe("Ele fala sozinho não estou maluco fim");
+    expect(safe(15000)).toBe("15.000");
+    expect(safe(undefined)).toBe("");
     expect(safe("a".repeat(300))).toBe(`${"a".repeat(199)}…`);
     expect(safe("a".repeat(300), 150)).toBe(`${"a".repeat(149)}…`);
   });
