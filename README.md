@@ -6,11 +6,19 @@ Bot de Discord que conversa com o **Grimório** (projeto Firebase `altair-287d5`
 
 | Comando | Resposta |
 |---|---|
-| `!cenario NomeDoCenário` | Envia, no mesmo canal, uma imagem PNG do cenário tático exatamente como ele está agora no Grimório: grade, coordenadas, terrenos, formas, traços, textos e marcadores. |
+| `!personagens` | Lista todos os personagens do Grimório, com raça, classe e nível. |
+| `!personagem <nome>` | Ficha completa em cartão: recursos (vida, mana, energia, cosmos, popularidade), moedas, perfil, habilidades, passivas, slots, buffs, debuffs, vantagens, desvantagens e conquistas. As Notas nunca aparecem. |
+| `!status <nome>` | Recursos e todos os atributos (Requisitos e Rolagem), com o total de pontos de cada grupo. |
+| `!inventario <nome>` | Equipamentos por slot, mochila (com quantidade e capacidade) e moedas. |
+| `!magias <nome>` | Magias conhecidas, por categoria (Ataque, Defesa, Cura, Passiva), com efeito, custo e descrição. |
+| `!cenario <nome>` | Imagem PNG do cenário tático exatamente como ele está agora no Grimório, com a coordenada de cada célula. |
+| `!ajuda` | Mostra todos os comandos com exemplo. Também funciona como `!comandos` e `!help`. |
 
-A busca pelo nome é flexível: ignora maiúsculas e acentos e aceita parte do nome (`!cenario cripta` encontra “A Cripta Esquecida”).
+Os cartões de personagem levam o retrato como miniatura. Listas muito grandes continuam em outros campos e cartões, sem cortar nada.
 
-- Se vários cenários combinarem, o bot lista os nomes.
+A busca pelo nome é flexível: ignora maiúsculas e acentos e aceita parte do nome (`!personagem precc` encontra “Preccis”, `!cenario cripta` encontra “A Cripta Esquecida”).
+
+- Se vários nomes combinarem, o bot lista as opções.
 - Se nenhum combinar, ele sugere os mais parecidos.
 
 O bot só **lê** o Firestore. Ele nunca altera nada no Grimório.
@@ -67,9 +75,14 @@ Outros comandos:
 
 - `npm test` roda os testes automatizados.
 
-## 3. Manter o desenho igual ao do Grimório
+## 3. Manter o bot igual ao Grimório
 
-As peças que desenham o mapa (formas, terrenos, marcadores e textos) são copiadas do projeto do Grimório para `src/render/kit/`. Não edite esses arquivos à mão. Sempre que o visual do cenário mudar no Grimório, rode:
+Duas partes do Grimório são copiadas para dentro do bot. Não edite esses arquivos à mão.
+
+- `src/render/kit/`: as peças que desenham o mapa (formas, terrenos, marcadores e textos).
+- `src/characters/kit/`: o modelo de personagem e as regras de leitura das fichas, para o bot interpretar tudo igual ao site.
+
+Sempre que o visual do cenário ou a ficha de personagem mudar no Grimório, rode:
 
 ```bash
 npm run sync-kit
