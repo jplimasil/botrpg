@@ -40,6 +40,32 @@ describe("renderScenarioSvg", () => {
     expect(svg).toMatch(/>1</);
   });
 
+  it("escreve a coordenada de cada célula (A1…J8), por baixo das peças", () => {
+    expect(svg.match(/data-cell-label/g)?.length).toBe(10 * 8);
+    expect(svg).toMatch(/>A1</);
+    expect(svg).toMatch(/>J8</);
+    expect(svg.indexOf("data-cell-label")).toBeLessThan(svg.indexOf("data-element-id"));
+  });
+
+  it("repete letras e números nos quatro lados", () => {
+    expect(svg.match(/>A</g)?.length).toBe(2);
+    expect(svg.match(/>J</g)?.length).toBe(2);
+    expect(svg.match(/>1</g)?.length).toBe(2);
+    expect(svg.match(/>8</g)?.length).toBe(2);
+  });
+
+  it("sem coordenadas quando o cenário as desliga (e sem faixa vazia)", () => {
+    const r = renderScenarioSvg({ ...scenario, grid: { ...scenario.grid, showCoords: false } }, [], new Map());
+    expect(r.svg).not.toContain("data-cell-label");
+    expect(r.svg).not.toMatch(/>A</);
+    expect(r.width / r.height).toBeCloseTo(10 / 8, 2);
+  });
+
+  it("omite a coordenada dentro da célula quando ela fica pequena demais para ler", () => {
+    const big = renderScenarioSvg({ ...scenario, grid: { ...scenario.grid, cols: 100, rows: 100 } }, [], new Map());
+    expect(big.svg).not.toContain("data-cell-label");
+  });
+
   it("mostra o retrato do personagem vinculado e a hachura de perigo", () => {
     expect(svg).toContain("<image");
     expect(svg).toContain(RETRATO);
