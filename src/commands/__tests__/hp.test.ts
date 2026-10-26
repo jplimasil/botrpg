@@ -1,0 +1,119 @@
+import { describe, expect, it, vi } from "vitest";
+import { normalizeCharacter } from "../../characters/kit/lib/normalizeCharacter.js";
+import { createAjudaCommand } from "../ajuda.js";
+import { createHpCommands } from "../hp.js";
+import { createRegistry, type Command, type MessageLike, type ReplyOptions } from "../registry.js";
+
+const vagro = normalizeCharacter({ id: "v1", name: "Vagro", hp: { current: 1200, max: 2000 }, retrato: "data:image/png;base64,xx" });
+const aya = normalizeCharacter({ id: "a1", name: "Aya", hp: { current: 100, max: 100 } });
+const akira = normalizeCharacter({ id: "a2", name: "Akira", hp: { current: 5, max: 50 } });
+const PNG = Buffer.from("png");
+
+function fakeMessage(content: string) {
+  const replies: ReplyOptions[] = [];
+  const msg: MessageLike = {
+    author: { bot: false, username: "jota_user", displayName: "Jota" },
+    member: { displayName: "Mestre Jota" },
+    content,
+    channelId: "ch1",
+    channel: { sendTyping: vi.fn(async () => undefined), send: vi.fn(async () => undefined) },
+    reply: vi.fn(async (o: ReplyOptions) => {
+      replies.push(o);
+      return undefined;
+    }),
+  };
+  return { msg, replies };
+}
+
+function setup(over: Partial<Parameters<typeof createHpCommands>[0]> = {}) {
+  const deps = {
+    list: vi.fn(async () => [vagro, aya, akira]),
+    applyHp: vi.fn(async (_id: string, delta: number) => ({ before: 1200, after: Math.max(0, 1200 + delta), max: 2000 })),
+    portrait: vi.fn(async (r: string | undefined) => (r ? PNG : undefined)),
+    random: () => 0.5,
+    ...over,
+  };
+  const commands: Command[] = createHpCommands(deps);
+  commands.push(createAjudaCommand(commands));
+  const registry = createRegistry(commands); // espera padrão de 3 s: !dano e !cura precisam ignorá-la
+  const run = async (text: string) => {
+    const m = fakeMessage(text);
+    await registry.handle(m.msg);
+    return m;
+  };
+  return { deps, run };
+}
+
+const USO_DANO = "Use `!dano NomeDoPersonagem 12` ou `!dano NomeDoPersonagem 2d6+3`.";
+
+describe("!dano e !cura", () => {
+  it("aplica dano com dados e responde com o cartão, retrato e autor", async () => {
+    const { run, deps } = setup();
+    const { msg, replies } = await run("!dano vagro 2d6 + 3");
+    expect(msg.channel.sendTyping).toHaveBeenCalled();
+    expect(deps.applyHp).toHaveBeenCalledWith("v1", -11);
+    const [card] = replies[0].embeds ?? [];
+    expect(card.title).toBe("💥 Vagro sofreu 11 de dano");
+    expect(card.description).toContain("🎲 2d6+3: [4, 4] + 3 = **11**");
+    expect(card.footer?.text).toBe("Aplicado por Mestre Jota · Grimório Arcano");
+    expect(card.thumbnail).toEqual({ url: "attachment://retrato.png" });
+    expect(replies[0].files).toEqual([{ attachment: PNG, name: "retrato.png" }]);
+  });
+
+  it("cura soma à vida", async () => {
+    const { run, deps } = setup();
+    await run("!cura akira 15");
+    expect(deps.applyHp).toHaveBeenCalledWith("a2", 15);
+  });
+
+  it("cura em quem já está com a vida cheia não grava nada", async () => {
+    const { run, deps } = setup();
+    const { replies } = await run("!cura aya 10");
+    expect(replies[0].content).toBe("Aya já está com a vida cheia.");
+    expect(deps.applyHp).not.toHaveBeenCalled();
+  });
+
+  it("uso, valor inválido, zero e grande demais", async () => {
+    const { run, deps } = setup();
+    expect((await run("!dano")).replies[0].content).toBe(USO_DANO);
+    expect((await run("!dano vagro")).replies[0].content).toBe(USO_DANO);
+    expect((await run("!dano vagro muito")).replies[0].content).toBe(USO_DANO);
+    expect((await run("!cura vagro")).replies[0].content).toBe("Use `!cura NomeDoPersonagem 12` ou `!cura NomeDoPersonagem 2d6+3`.");
+    expect((await run("!dano vagro 1d4-10")).replies[0].content).toBe("O valor precisa ser maior que zero (deu -7).");
+    expect((await run("!dano vagro 999d6")).replies[0].content).toBe(
+      "Valor grande demais: até 100 dados, 1.000.000 faces e 1.000.000.000 por número.",
+    );
+    expect(deps.applyHp).not.toHaveBeenCalled();
+    expect(deps.list).not.toHaveBeenCalled();
+  });
+
+  it("ambíguo e não encontrado", async () => {
+    const { run } = setup();
+    expect((await run("!dano a 5")).replies[0].content).toBe("Encontrei vários personagens: • Akira • Aya — digite o nome completo.");
+    expect((await run("!cura zzz 5")).replies[0].content).toBe("Não encontrei nenhum personagem com “zzz”.");
+  });
+
+  it("falha ao ler ou gravar avisa que nada mudou", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const saveFails = setup({ applyHp: vi.fn(async () => Promise.reject(new Error("offline"))) });
+    expect((await saveFails.run("!dano vagro 5")).replies[0].content).toBe("Não consegui salvar no Grimório agora. Nada foi alterado.");
+    const readFails = setup({ list: vi.fn(async () => Promise.reject(new Error("offline"))) });
+    expect((await readFails.run("!dano vagro 5")).replies[0].content).toBe("Não consegui ler o Grimório agora. Tente de novo em instantes.");
+    spy.mockRestore();
+  });
+
+  it("golpes seguidos no mesmo canal não são ignorados", async () => {
+    const { run, deps } = setup();
+    await run("!dano vagro 5");
+    await run("!dano akira 7");
+    await run("!cura vagro 1");
+    expect(deps.applyHp).toHaveBeenCalledTimes(3);
+  });
+
+  it("aparecem no !ajuda", async () => {
+    const { run } = setup();
+    const [card] = (await run("!ajuda")).replies[0].embeds ?? [];
+    expect(card.fields?.map((f) => f.name)).toEqual(["!dano <nome> <valor>", "!cura <nome> <valor>", "!ajuda"]);
+    expect(card.fields?.[0].value).toBe("Aplica dano na vida de um personagem (número ou dados).\nEx.: `!dano vagro 2d6+3`");
+  });
+});

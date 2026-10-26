@@ -17,7 +17,7 @@ export interface CharacterDeps {
 }
 
 const READ_ERROR = "Não consegui ler o Grimório agora. Tente de novo em instantes.";
-const PORTRAIT_FILE = "retrato.png";
+export const PORTRAIT_FILE = "retrato.png";
 
 /** Primeira mensagem responde ao pedido (com o retrato); o excesso de cartões segue no canal. */
 async function sendCards(message: MessageLike, embeds: APIEmbed[], files?: ReplyOptions["files"]): Promise<void> {
@@ -27,7 +27,7 @@ async function sendCards(message: MessageLike, embeds: APIEmbed[], files?: Reply
 }
 
 /** Lê as fichas; em caso de falha já responde ao usuário e devolve null. */
-async function readAll(deps: CharacterDeps, message: MessageLike): Promise<CharacterData[] | null> {
+export async function readCharacters(deps: Pick<CharacterDeps, "list">, message: MessageLike): Promise<CharacterData[] | null> {
   await message.channel.sendTyping().catch(() => undefined);
   try {
     return await deps.list();
@@ -85,7 +85,7 @@ function characterCommand(spec: Spec, deps: CharacterDeps): Command {
         await message.reply({ content: `Use \`${noun.usage}\`.` });
         return;
       }
-      const list = await readAll(deps, message);
+      const list = await readCharacters(deps, message);
       if (!list) return;
       const found = lookup(list, args, noun);
       if (found.kind === "reply") {
@@ -116,7 +116,7 @@ export function createCharacterCommands(deps: CharacterDeps): Command[] {
     description: "Lista todos os personagens do Grimório.",
     example: "!personagens",
     async run(message) {
-      const list = await readAll(deps, message);
+      const list = await readCharacters(deps, message);
       if (list) await sendCards(message, personagensCards(list));
     },
   };

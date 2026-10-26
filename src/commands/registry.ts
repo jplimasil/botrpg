@@ -12,7 +12,9 @@ const NO_MENTIONS = { parse: [], repliedUser: false } satisfies ReplyOptions["al
 
 /** O mínimo de uma mensagem do discord.js que os comandos usam (facilita os testes). */
 export interface MessageLike {
-  author: { bot: boolean };
+  author: { bot: boolean; username?: string; displayName?: string };
+  /** Membro do servidor (apelido no servidor); ausente em mensagens diretas. */
+  member?: { displayName: string } | null;
   content: string;
   channelId: string;
   channel: { sendTyping(): Promise<unknown>; send(options: ReplyOptions): Promise<unknown> };
@@ -27,6 +29,8 @@ export interface Command {
   usage: string;
   description: string;
   example: string;
+  /** Espera própria entre usos no mesmo canal; 0 desliga (ex.: golpes seguidos em combate). */
+  cooldownMs?: number;
   run(message: MessageLike, args: string): Promise<void>;
 }
 
@@ -44,13 +48,17 @@ export function createRegistry(commands: Command[], opts: { cooldownMs?: number 
     if (!match) return;
     const command = byName.get(match[1].toLowerCase());
     if (!command) return;
-    const key = `${command.name}:${message.channelId}`;
-    const now = Date.now();
-    const last = lastUse.get(key);
-    if (last !== undefined && now - last < cooldownMs) return;
-    lastUse.set(key, now);
+    const wait = command.cooldownMs ?? cooldownMs;
+    if (wait > 0) {
+      const key = `${command.name}:${message.channelId}`;
+      const now = Date.now();
+      const last = lastUse.get(key);
+      if (last !== undefined && now - last < wait) return;
+      lastUse.set(key, now);
+    }
     const safe: MessageLike = {
       author: message.author,
+      member: message.member,
       content: message.content,
       channelId: message.channelId,
       channel: {

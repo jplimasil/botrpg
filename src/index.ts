@@ -3,6 +3,8 @@ import { Client, Events, GatewayIntentBits } from "discord.js";
 import { listCharacters, loadStatus } from "./characters/load.js";
 import { createAjudaCommand } from "./commands/ajuda.js";
 import { createCenarioCommand } from "./commands/cenario.js";
+import { applyHp } from "./combat/hp.js";
+import { createHpCommands } from "./commands/hp.js";
 import { createCharacterCommands } from "./commands/personagem.js";
 import { createRegistry, type Command } from "./commands/registry.js";
 import { loadConfig } from "./config.js";
@@ -20,6 +22,7 @@ try {
 
 const commands: Command[] = [
   ...createCharacterCommands({ list: listCharacters, loadStatus, portrait: portraitPng }),
+  ...createHpCommands({ list: listCharacters, applyHp, portrait: portraitPng }),
   createCenarioCommand({ list: listScenarios, load: loadScenarioData, render: renderScenario }),
 ];
 commands.push(createAjudaCommand(commands));
