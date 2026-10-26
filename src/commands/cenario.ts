@@ -1,7 +1,8 @@
 import type { CharacterInfo } from "../render/kit/board/elements/markerUtils.js";
 import type { Scenario, ScenarioElement } from "../render/kit/model/types.js";
-import { findScenario, normalize } from "../scenarios/find.js";
+import { normalize } from "../scenarios/find.js";
 import { relativeTime } from "../util/relativeTime.js";
+import { lookup } from "./lookup.js";
 import type { Command, MessageLike } from "./registry.js";
 
 export interface CenarioDeps {
@@ -14,6 +15,7 @@ export interface CenarioDeps {
 
 const READ_ERROR = "Não consegui ler o Grimório agora. Tente de novo em instantes.";
 const BUSY = "Estou ocupado desenhando outros mapas, tente de novo em instantes.";
+const NOUN = { one: "cenário", many: "cenários", usage: "!cenario NomeDoCenário" };
 
 function slug(name: string): string {
   return normalize(name).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "cenario";
@@ -56,19 +58,9 @@ export function createCenarioCommand(deps: CenarioDeps): Command {
       return;
     }
 
-    const found = findScenario(scenarios, args);
-    if (found.kind === "empty") {
-      await message.reply({ content: "Use `!cenario NomeDoCenário`." });
-      return;
-    }
-    if (found.kind === "ambiguous") {
-      const names = found.items.map((s) => `• ${s.name}`).join(" ");
-      await message.reply({ content: `Encontrei vários cenários: ${names} — digite o nome completo.` });
-      return;
-    }
-    if (found.kind === "notFound") {
-      const hint = found.suggestions.length > 0 ? ` Você quis dizer: ${found.suggestions.map((s) => s.name).join(", ")}?` : "";
-      await message.reply({ content: `Não encontrei nenhum cenário com “${args}”.${hint}` });
+    const found = lookup(scenarios, args, NOUN);
+    if (found.kind === "reply") {
+      await message.reply({ content: found.content });
       return;
     }
 

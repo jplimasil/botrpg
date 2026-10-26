@@ -21,8 +21,13 @@ export function normalize(s: string): string {
     .trim();
 }
 
+/** Mais recente primeiro; sem data (ou empate), ordem alfabética. */
+function recentThenName<T extends Named>(a: T, b: T): number {
+  return (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || a.name.localeCompare(b.name, "pt-BR");
+}
+
 function byRecent<T extends Named>(items: T[]): T[] {
-  return [...items].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+  return [...items].sort(recentThenName);
 }
 
 function pick<T extends Named>(matches: T[]): FindResult<T> | null {
@@ -32,7 +37,7 @@ function pick<T extends Named>(matches: T[]): FindResult<T> | null {
 }
 
 /** Busca flexível: exato, depois início, depois trecho; vários candidatos viram uma lista. */
-export function findScenario<T extends Named>(list: T[], query: string): FindResult<T> {
+export function findByName<T extends Named>(list: T[], query: string): FindResult<T> {
   const q = normalize(query);
   if (!q) return { kind: "empty" };
   const named = list.map((item) => ({ item, n: normalize(item.name) }));
@@ -48,6 +53,6 @@ export function findScenario<T extends Named>(list: T[], query: string): FindRes
   const scored = named
     .map((x) => ({ item: x.item, score: x.n.split(" ").filter((w) => words.has(w)).length }))
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || (b.item.updatedAt ?? 0) - (a.item.updatedAt ?? 0));
+    .sort((a, b) => b.score - a.score || recentThenName(a.item, b.item));
   return { kind: "notFound", suggestions: scored.slice(0, MAX_SUGGESTIONS).map((x) => x.item) };
 }

@@ -81,6 +81,13 @@ describe("!cenario", () => {
     expect(replies[0].content).toBe("Não encontrei nenhum cenário com “floresta escura”. Você quis dizer: Floresta Sombria?");
   });
 
+  it("ecoa no máximo 60 caracteres do nome digitado", async () => {
+    const { registry } = setup();
+    const { msg, replies } = fakeMessage(`!cenario ${"x".repeat(1990)}`);
+    await registry.handle(msg);
+    expect(replies[0].content).toBe(`Não encontrei nenhum cenário com “${"x".repeat(59)}…”.`);
+  });
+
   it("não encontrado sem sugestão", async () => {
     const { registry } = setup();
     const { msg, replies } = fakeMessage("!cenario xyz");
