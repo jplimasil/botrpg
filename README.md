@@ -1,0 +1,99 @@
+# Bot do Grimório
+
+Bot de Discord que conversa com o **Grimório** (projeto Firebase `altair-287d5`).
+
+## O que ele faz
+
+| Comando | Resposta |
+|---|---|
+| `!cenario NomeDoCenário` | Envia, no mesmo canal, uma imagem PNG do cenário tático exatamente como ele está agora no Grimório: grade, coordenadas, terrenos, formas, traços, textos e marcadores. |
+
+A busca pelo nome é flexível: ignora maiúsculas e acentos e aceita parte do nome (`!cenario cripta` encontra “A Cripta Esquecida”).
+
+- Se vários cenários combinarem, o bot lista os nomes.
+- Se nenhum combinar, ele sugere os mais parecidos.
+
+O bot só **lê** o Firestore. Ele nunca altera nada no Grimório.
+
+## 1. Criar o bot no Discord
+
+1. Acesse o [Discord Developer Portal](https://discord.com/developers/applications) e abra o seu aplicativo (ou crie um com **New Application**).
+2. Em **Bot**, clique em **Reset Token** e copie o token. Ele só aparece uma vez.
+3. Ainda em **Bot**, ative **Message Content Intent** e salve. Sem isso o bot não consegue ler o `!cenario`.
+4. Convide o bot para o seu servidor por este link (troque `<APP_ID>` pelo **Application ID**, que fica em **General Information**):
+
+   ```
+   https://discord.com/oauth2/authorize?client_id=<APP_ID>&scope=bot&permissions=117760
+   ```
+
+   Para o aplicativo atual, o link é:
+   https://discord.com/oauth2/authorize?client_id=1184940507428831322&scope=bot&permissions=117760
+
+   As permissões pedidas são: ver canais, enviar mensagens, inserir links, anexar arquivos e ler o histórico de mensagens.
+
+> **Segurança:** o token é a senha do bot. Não o coloque no código, em prints nem em mensagens. Se ele vazar, use **Reset Token** de novo e atualize o `.env`. O mesmo vale para o **Client Secret** (em **OAuth2**), que este bot não usa.
+
+## 2. Instalar e rodar no seu computador
+
+Requisitos: [Node.js](https://nodejs.org) 20 ou mais novo.
+
+```bash
+npm install
+cp .env.example .env      # no Windows: copy .env.example .env
+```
+
+Abra o `.env` e preencha:
+
+```
+DISCORD_TOKEN=cole_o_token_aqui
+```
+
+Depois rode:
+
+```bash
+npm run dev               # modo desenvolvimento (reinicia ao salvar)
+```
+
+O console deve mostrar `Bot conectado como <nome do bot>`. Num canal do servidor, digite `!cenario NomeDoCenário`.
+
+Para rodar a versão compilada:
+
+```bash
+npm run build
+npm start
+```
+
+Outros comandos:
+
+- `npm test` roda os testes automatizados.
+
+## 3. Manter o desenho igual ao do Grimório
+
+As peças que desenham o mapa (formas, terrenos, marcadores e textos) são copiadas do projeto do Grimório para `src/render/kit/`. Não edite esses arquivos à mão. Sempre que o visual do cenário mudar no Grimório, rode:
+
+```bash
+npm run sync-kit
+```
+
+O script espera encontrar o Grimório na pasta vizinha `../necromancer-interactive-grimoire`. Depois de rodar, confira com `npm test` e faça o commit das cópias atualizadas.
+
+## 4. Publicar na nuvem (quando quiser)
+
+O bot é um processo que fica sempre ligado e não precisa de porta HTTP. Qualquer serviço que rode um contêiner Docker serve, por exemplo Railway, Fly.io, Render (Background Worker) ou uma VPS.
+
+```bash
+docker build -t bot-grimorio .
+docker run -d --restart unless-stopped -e DISCORD_TOKEN=seu_token bot-grimorio
+```
+
+No serviço escolhido, configure `DISCORD_TOKEN` como variável de ambiente ou segredo. Nunca envie o arquivo `.env`.
+
+## Problemas comuns
+
+| Mensagem | O que fazer |
+|---|---|
+| `Defina DISCORD_TOKEN no arquivo .env` | Crie o `.env` a partir do `.env.example` e cole o token. |
+| `Token inválido…` | Gere um token novo em **Bot → Reset Token** e atualize o `.env`. |
+| `…ative a opção "Message Content Intent"…` | Ative a intent em **Bot** no Developer Portal. |
+| O bot fica online mas não responde | Confira se ele tem permissão para ver e escrever no canal. Repetir o comando no mesmo canal em menos de 3 segundos é ignorado. |
+| `Não consegui ler o Grimório agora…` | O Firestore não respondeu a tempo. Tente de novo e confira se as regras do Firestore permitem leitura. |
