@@ -11,6 +11,8 @@ Bot de Discord que conversa com o **Grimório** (projeto Firebase `altair-287d5`
 | `!status <nome>` | Recursos e todos os atributos (Requisitos e Rolagem), com o total de pontos de cada grupo. |
 | `!inventario <nome>` | Equipamentos por slot, mochila (com quantidade e capacidade) e moedas. |
 | `!magias <nome>` | Magias conhecidas, por categoria (Ataque, Defesa, Cura, Passiva), com efeito, custo e descrição. |
+| `!dano <nome> <valor>` | Tira vida do personagem no Grimório (nunca abaixo de 0). O valor pode ser número (`120`) ou dados (`2d6+3`, `1d8+1d6+2`). |
+| `!cura <nome> <valor>` | Devolve vida ao personagem (nunca acima do máximo), com número ou dados. |
 | `!cenario <nome>` | Imagem PNG do cenário tático exatamente como ele está agora no Grimório, com a coordenada de cada célula. |
 | `!ajuda` | Mostra todos os comandos com exemplo. Também funciona como `!comandos` e `!help`. |
 
@@ -21,7 +23,16 @@ A busca pelo nome é flexível: ignora maiúsculas e acentos e aceita parte do n
 - Se vários nomes combinarem, o bot lista as opções.
 - Se nenhum combinar, ele sugere os mais parecidos.
 
-O bot só **lê** o Firestore. Ele nunca altera nada no Grimório.
+### Dano e cura
+
+- **O que muda no Grimório:** só a vida (`hp`) do personagem, gravada numa transação. Dois golpes ao mesmo tempo não se perdem.
+- **No site:** com a ficha aberta, a barra de vida se atualiza sozinha em menos de um segundo, sem recarregar. Isso vale a partir da versão do Grimório com a "ficha em tempo real". Se você estiver editando outra coisa na ficha, a sua edição e a vida nova ficam juntas.
+- **Quem pode usar:** qualquer pessoa que veja o canal. Cada resposta mostra quem aplicou o dano ou a cura.
+- **Sem espera entre usos:** golpes seguidos no mesmo canal não são ignorados.
+
+O resto do bot só **lê** o Firestore.
+
+> **Atenção:** o bot grava usando as regras abertas do Firestore, que valem até **22/11/2026**. Quando o Grimório ganhar login e as regras forem fechadas, o bot vai precisar de uma credencial própria (conta de serviço do Firebase) para continuar aplicando dano e cura.
 
 ## 1. Criar o bot no Discord
 
