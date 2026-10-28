@@ -2,6 +2,7 @@ import type { APIEmbed } from "discord.js";
 import { describe, expect, it, vi } from "vitest";
 import { normalizeCharacter } from "../../characters/kit/lib/normalizeCharacter.js";
 import { preccis, status } from "../../characters/embeds/__tests__/fixtures.js";
+import { embedSize } from "../../characters/embeds/pack.js";
 import { createAjudaCommand } from "../ajuda.js";
 import { createCenarioCommand } from "../cenario.js";
 import { createCharacterCommands } from "../personagem.js";
@@ -15,7 +16,7 @@ function fakeMessage(content: string) {
   const replies: ReplyOptions[] = [];
   const sent: ReplyOptions[] = [];
   const msg: MessageLike = {
-    author: { bot: false },
+    author: { id: "u1", bot: false },
     content,
     channelId: "ch1",
     channel: {
@@ -59,6 +60,7 @@ describe("comandos de personagem", () => {
     expect((await run("!status")).replies[0].content).toBe("Use `!status NomeDoPersonagem`.");
     expect((await run("!inventario")).replies[0].content).toBe("Use `!inventario NomeDoPersonagem`.");
     expect((await run("!magias")).replies[0].content).toBe("Use `!magias NomeDoPersonagem`.");
+    expect((await run("!meusbuffs")).replies[0].content).toBe("Use `!meusbuffs NomeDoPersonagem`.");
     expect(deps.list).not.toHaveBeenCalled();
   });
 
@@ -85,6 +87,8 @@ describe("comandos de personagem", () => {
     expect(titles((await run("!inventario preccis")).replies[0].embeds)).toEqual(["🎒 Inventário — Preccis"]);
     expect(titles((await run("!inventário preccis")).replies[0].embeds)).toEqual(["🎒 Inventário — Preccis"]);
     expect(titles((await run("!magias preccis")).replies[0].embeds)).toEqual(["📖 Magias — Preccis (3)"]);
+    expect(titles((await run("!meusbuffs preccis")).replies[0].embeds)).toEqual(["✨ Buffs — Preccis"]);
+    expect(titles((await run("!buffsde aya")).replies[0].embeds)).toEqual(["✨ Buffs — Aya"]);
     expect(titles((await run("!personagens")).replies[0].embeds)).toEqual(["📜 Personagens do Grimório (3)"]);
   });
 
@@ -116,10 +120,14 @@ describe("comandos de personagem", () => {
     const big = normalizeCharacter({ id: "b", name: "Bigorna", habilidades, retrato: "data:image/png;base64,xx" });
     const { run } = setup({ list: vi.fn(async () => [big]) });
     const { replies, sent } = await run("!personagem bigorna");
-    expect(replies[0].embeds).toHaveLength(10);
     expect(replies[0].files).toHaveLength(1);
     expect(sent.length).toBeGreaterThan(0);
-    expect(sent.every((s) => s.files === undefined && (s.embeds?.length ?? 0) <= 10)).toBe(true);
+    expect(sent.every((s) => s.files === undefined)).toBe(true);
+    // O Discord soma os cartões da mesma mensagem: até 10 cartões e 6000 caracteres no total.
+    for (const m of [replies[0], ...sent]) {
+      expect(m.embeds?.length ?? 0).toBeLessThanOrEqual(10);
+      expect((m.embeds ?? []).reduce((n, e) => n + embedSize(e), 0)).toBeLessThanOrEqual(6000);
+    }
     const all = [...(replies[0].embeds ?? []), ...sent.flatMap((s) => s.embeds ?? [])];
     expect(all.flatMap((e) => e.fields ?? []).filter((f) => f.name.startsWith("✨ Habilidades")).map((f) => f.value).join("\n").split("\n")).toHaveLength(400);
   });
@@ -139,7 +147,7 @@ describe("!ajuda", () => {
       const [card] = replies[0].embeds ?? [];
       expect(card.title).toBe("📖 Comandos do Grimório");
       expect(card.fields?.map((f) => f.name)).toEqual([
-        "!personagens", "!personagem <nome>", "!status <nome>", "!inventario <nome>", "!magias <nome>", "!cenario <nome>", "!ajuda",
+        "!personagens", "!personagem <nome>", "!status <nome>", "!inventario <nome>", "!magias <nome>", "!meusbuffs <nome>", "!cenario <nome>", "!ajuda",
       ]);
       expect(card.fields?.[1].value).toBe("Ficha completa: recursos, perfil, habilidades e mais.\nEx.: `!personagem preccis`");
     }

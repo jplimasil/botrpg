@@ -3,8 +3,8 @@ import { num, safe } from "../characters/embeds/format.js";
 import { hpCard, type HpKind } from "../combat/card.js";
 import { rollExpression, splitNameAndValue, type Random } from "../combat/dice.js";
 import type { HpChange } from "../combat/hp.js";
-import { lookup } from "./lookup.js";
-import { readCharacters, PORTRAIT_FILE } from "./personagem.js";
+import type { LinkStore } from "../links/store.js";
+import { LINK_HINT, PORTRAIT_FILE, resolveCharacter } from "./personagem.js";
 import type { Command, MessageLike } from "./registry.js";
 
 export interface HpDeps {
@@ -12,6 +12,8 @@ export interface HpDeps {
   applyHp(id: string, delta: number): Promise<HpChange>;
   portrait(retrato: string | undefined): Promise<Buffer | undefined>;
   random?: Random;
+  /** Personagem de cada conta (!eu sou): com ele, `!dano 12` vale para o próprio personagem. */
+  links?: LinkStore;
 }
 
 const SAVE_ERROR = "Não consegui salvar no Grimório agora. Nada foi alterado.";
@@ -22,21 +24,25 @@ const SPECS: Record<HpKind, { description: string; example: string; sign: 1 | -1
   cura: { description: "Cura a vida de um personagem (número ou dados).", example: "!cura aya 15", sign: 1 },
 };
 
-const authorName = (m: MessageLike) => m.member?.displayName ?? m.author.displayName ?? m.author.username ?? "alguém";
+export const authorName = (m: MessageLike) => m.member?.displayName ?? m.author.displayName ?? m.author.username ?? "alguém";
 
 function hpCommand(kind: HpKind, deps: HpDeps): Command {
   const spec = SPECS[kind];
-  const usage = `Use \`!${kind} NomeDoPersonagem 12\` ou \`!${kind} NomeDoPersonagem 2d6+3\`.`;
+  const usage =
+    `Use \`!${kind} NomeDoPersonagem 12\` ou \`!${kind} NomeDoPersonagem 2d6+3\`` +
+    (deps.links ? ` (com ${LINK_HINT}, só \`!${kind} 12\` vale para o seu personagem).` : ".");
   const noun = { one: "personagem", many: "personagens", usage: `!${kind} NomeDoPersonagem 12` };
   return {
     name: kind,
-    usage: `!${kind} <nome> <valor>`,
+    usage: deps.links ? `!${kind} [nome] <valor>` : `!${kind} <nome> <valor>`,
     description: spec.description,
     example: spec.example,
     // Em combate, golpes seguidos no mesmo canal não podem ser ignorados.
     cooldownMs: 0,
     async run(message, args) {
-      const split = splitNameAndValue(args);
+      // Só o valor (ex.: `!dano 2d6+3`): o personagem vinculado à conta.
+      const onlyValue = args.replace(/\s*([+-])\s*/g, "$1").trim();
+      const split = splitNameAndValue(args) ?? (deps.links && onlyValue && !/\s/.test(onlyValue) ? { name: "", value: onlyValue } : null);
       const roll = split ? rollExpression(split.value, deps.random) : ({ kind: "invalid" } as const);
       if (!split || roll.kind === "invalid") {
         await message.reply({ content: usage });
@@ -50,14 +56,8 @@ function hpCommand(kind: HpKind, deps: HpDeps): Command {
         await message.reply({ content: `O valor precisa ser maior que zero (deu ${num(roll.total)}).` });
         return;
       }
-      const list = await readCharacters(deps, message);
-      if (!list) return;
-      const found = lookup(list, split.name, noun);
-      if (found.kind === "reply") {
-        await message.reply({ content: found.content });
-        return;
-      }
-      const c = found.item;
+      const c = await resolveCharacter(deps, message, split.name, noun);
+      if (!c) return;
       if (kind === "cura" && c.hp.current >= c.hp.max) {
         await message.reply({ content: `${safe(c.name)} já está com a vida cheia.` });
         return;

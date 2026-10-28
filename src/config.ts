@@ -1,9 +1,20 @@
 export interface Config {
   token: string;
+  /** Canal dos avisos automáticos; sem ele os avisos ficam desligados. */
+  avisosChannelId?: string;
+  /** Arquivo com o personagem de cada conta do Discord (!eu sou). */
+  linksFile: string;
 }
+
+export const DEFAULT_LINKS_FILE = "data/vinculos.json";
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const token = (env.DISCORD_TOKEN ?? "").trim();
   if (!token) throw new Error("Defina DISCORD_TOKEN no arquivo .env");
-  return { token };
+  const avisos = (env.AVISOS_CANAL_ID ?? "").trim();
+  if (avisos && !/^\d{17,20}$/.test(avisos)) {
+    throw new Error("AVISOS_CANAL_ID deve ser o ID do canal (só números). No Discord: clique com o botão direito no canal → Copiar ID do canal.");
+  }
+  const linksFile = (env.VINCULOS_ARQUIVO ?? "").trim() || DEFAULT_LINKS_FILE;
+  return { token, linksFile, ...(avisos ? { avisosChannelId: avisos } : {}) };
 }

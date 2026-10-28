@@ -6,6 +6,7 @@ Bot de Discord que conversa com o **Grimório** (projeto Firebase `altair-287d5`
 
 | Comando | Resposta |
 |---|---|
+| `!eu sou <nome>` | Liga a sua conta do Discord ao seu personagem. Depois disso, `!personagem`, `!status`, `!inventario`, `!magias` e `!meusbuffs` funcionam sem o nome, e `!dano 12` / `!cura 2d6` valem para o seu personagem. `!eu` mostra quem você é e `!eu esquecer` desfaz. |
 | `!personagens` | Lista todos os personagens do Grimório, com raça, classe e nível. |
 | `!personagem <nome>` | Ficha completa em cartão: recursos (vida, mana, energia, cosmos, popularidade), moedas, perfil, habilidades, passivas, slots, buffs, debuffs, vantagens, desvantagens e conquistas. As Notas nunca aparecem. |
 | `!status <nome>` | Recursos e todos os atributos (Requisitos e Rolagem), com o total de pontos de cada grupo. |
@@ -13,8 +14,15 @@ Bot de Discord que conversa com o **Grimório** (projeto Firebase `altair-287d5`
 | `!magias <nome>` | Magias conhecidas, por categoria (Ataque, Defesa, Cura, Passiva), com efeito, custo e descrição. |
 | `!dano <nome> <valor>` | Tira vida do personagem no Grimório (nunca abaixo de 0). O valor pode ser número (`120`) ou dados (`2d6+3`, `1d8+1d6+2`). |
 | `!cura <nome> <valor>` | Devolve vida ao personagem (nunca acima do máximo), com número ou dados. |
+| `!pagar <nome> <valor> [moeda]` | Seu personagem (o do `!eu sou`) paga ouro, aço ou asteri a outro. Sem moeda, é ouro. Ex.: `!pagar aya 50 ouro`. |
+| `!dar [qtd] <item> para <nome>` | Seu personagem passa um item da mochila para outro. Ex.: `!dar 2 poção de cura para aya`. |
+| `!ranking [campo]` | Tabela do grupo por nível (padrão), xp, ouro, aço, asteri ou popularidade. Também funciona como `!top`. |
 | `!cenario <nome>` | Imagem PNG do cenário tático exatamente como ele está agora no Grimório, com a coordenada de cada célula. |
+| `!buffs [status]` | Ganhos de cada status por nível (Força, Velocidade, Intuição…). Sem nome, lista todos os status e em quais níveis cada um libera algo. Os textos ficam em `src/buffs/data.ts`. |
+| `!meusbuffs <nome>` | Buffs que o personagem já liberou, status por status, de acordo com o valor de cada um na ficha, e quanto falta para o próximo marco. Também funciona como `!buffsde`. |
 | `!ajuda` | Mostra todos os comandos com exemplo. Também funciona como `!comandos` e `!help`. |
+
+Os cartões de personagem (`!personagem`, `!status`, `!inventario`, `!magias` e `!meusbuffs`) vêm com botões **📜 Ficha · 📊 Status · 🎒 Inventário · 📖 Magias · ✨ Buffs**. Um clique troca o conteúdo do cartão, lendo a ficha de novo, então mostra sempre os dados atuais. Qualquer pessoa no canal pode clicar, e os botões continuam funcionando depois que o bot reinicia. Se a tela nova precisar de mais de uma mensagem, o restante vem logo abaixo.
 
 Os cartões de personagem levam o retrato como miniatura. Listas muito grandes continuam em outros campos e cartões, sem cortar nada.
 
@@ -29,6 +37,39 @@ A busca pelo nome é flexível: ignora maiúsculas e acentos e aceita parte do n
 - **No site:** com a ficha aberta, a barra de vida se atualiza sozinha em menos de um segundo, sem recarregar. Isso vale a partir da versão do Grimório com a "ficha em tempo real". Se você estiver editando outra coisa na ficha, a sua edição e a vida nova ficam juntas.
 - **Quem pode usar:** qualquer pessoa que veja o canal. Cada resposta mostra quem aplicou o dano ou a cura.
 - **Sem espera entre usos:** golpes seguidos no mesmo canal não são ignorados.
+
+### Quem é você (`!eu sou`)
+
+- Cada conta do Discord liga a um personagem. Várias contas podem ligar ao mesmo personagem, e `!eu sou` com outro nome troca o vínculo.
+- Com o vínculo, digitar o nome continua funcionando: `!status aya` mostra a Aya, e `!dano aya 5` acerta a Aya, mesmo que você seja o Vagro.
+- O vínculo guarda o ID da ficha, então renomear o personagem no Grimório não o desfaz. Se a ficha for apagada, o bot pede um `!eu sou` novo.
+- Os vínculos ficam no arquivo `data/vinculos.json`, na pasta do bot (ou no caminho de `VINCULOS_ARQUIVO`), e não no Grimório: as regras do Firestore não permitem gravar outras coleções. Esse arquivo não vai para o Git. Apagar o arquivo desfaz todos os vínculos.
+
+### Pagar e dar
+
+- Quem paga ou dá é sempre o **seu** personagem, o do `!eu sou`. Ninguém mexe no dinheiro ou na mochila dos outros.
+- Tudo acontece numa transação: o bot confere o saldo (ou a quantidade do item) no momento da gravação e muda as duas fichas juntas, ou nenhuma. Sem saldo, nada muda.
+- Item igual (mesmo nome, descrição e tipo) que quem recebe já tenha soma na quantidade. Se não tiver, o item ocupa um espaço novo, e o bot recusa quando a mochila de quem recebe está cheia.
+- Para nomes com espaço, use `para`: `!dar espada longa para Mestre das Sombras`. Sem `para`, a última palavra é quem recebe.
+- O bot grava só os campos `moedas` e `backpack`. Com a ficha aberta, o site mostra a mudança sozinho, a menos que alguém esteja editando esse mesmo campo no site naquele momento; aí a edição do site prevalece quando for salva.
+
+### Avisos automáticos
+
+O bot escuta o Grimório em tempo real e avisa num canal quando algo muda na ficha, seja pelo site ou pelo `!dano`:
+
+- `📈 Aya subiu para o nível 62`
+- `🏆 Cratus ganhou a conquista Primeiros Passos`
+- `🔓 Vagro liberou Músculos Divinos (Força 50)` quando um status sobe e alcança um marco da tabela de buffs (veja `!buffs` e `!meusbuffs`)
+- `🩸 Ekom está com 24% de vida` (abaixo de 25%), `💀 Ekom está com 10% de vida` (abaixo de 10%), `☠️ Ekom caiu (0 de vida)`
+
+Como funciona:
+
+- **Ligar:** coloque o ID do canal em `AVISOS_CANAL_ID` no `.env` e reinicie o bot. Para copiar o ID, ative o **Modo desenvolvedor** no Discord (Configurações → Avançado) e clique com o botão direito no canal → **Copiar ID do canal**. Sem essa linha, os avisos ficam desligados.
+- **Espera de 5 segundos:** o bot só avisa depois que a ficha fica 5 s sem mudar. Assim, digitar "62" no nível não avisa "6", e vários cliques na vida viram um aviso só.
+- **Vida baixa** avisa só quando a vida entra numa faixa pior (25%, 10%, 0). Curar não avisa; se a vida cair de novo depois, avisa de novo.
+- **Ao ligar o bot**, ele guarda como as fichas estão e não anuncia nada. O que mudou enquanto ele estava desligado não é avisado.
+- **Personagem novo** no Grimório entra sem aviso; os próximos ganhos dele são avisados normalmente.
+- **Conquista renomeada** no site conta como conquista nova.
 
 O resto do bot só **lê** o Firestore.
 
@@ -65,6 +106,7 @@ Abra o `.env` e preencha:
 
 ```
 DISCORD_TOKEN=cole_o_token_aqui
+AVISOS_CANAL_ID=id_do_canal_dos_avisos   # opcional
 ```
 
 Depois rode:
@@ -107,8 +149,10 @@ O bot é um processo que fica sempre ligado e não precisa de porta HTTP. Qualqu
 
 ```bash
 docker build -t bot-grimorio .
-docker run -d --restart unless-stopped -e DISCORD_TOKEN=seu_token bot-grimorio
+docker run -d --restart unless-stopped -v bot-grimorio-dados:/app/data -e DISCORD_TOKEN=seu_token -e AVISOS_CANAL_ID=id_do_canal bot-grimorio
 ```
+
+O `-v bot-grimorio-dados:/app/data` guarda os vínculos do `!eu sou` fora do contêiner; sem ele, cada atualização do bot os apaga. Em serviços como Railway ou Fly.io, crie um volume montado em `/app/data`.
 
 No serviço escolhido, configure `DISCORD_TOKEN` como variável de ambiente ou segredo. Nunca envie o arquivo `.env`.
 
@@ -120,4 +164,5 @@ No serviço escolhido, configure `DISCORD_TOKEN` como variável de ambiente ou s
 | `Token inválido…` | Gere um token novo em **Bot → Reset Token** e atualize o `.env`. |
 | `…ative a opção "Message Content Intent"…` | Ative a intent em **Bot** no Developer Portal. |
 | O bot fica online mas não responde | Confira se ele tem permissão para ver e escrever no canal. Repetir o comando no mesmo canal em menos de 3 segundos é ignorado. |
+| `Avisos desligados: não encontrei o canal…` | Confira o ID em `AVISOS_CANAL_ID` e se o bot pode ver e escrever nesse canal. |
 | `Não consegui ler o Grimório agora…` | O Firestore não respondeu a tempo. Tente de novo e confira se as regras do Firestore permitem leitura. |

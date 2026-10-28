@@ -3,7 +3,7 @@ import { createRegistry, type Command, type MessageLike } from "../registry.js";
 
 function fakeMessage(content: string) {
   const msg: MessageLike = {
-    author: { bot: false },
+    author: { id: "u1", bot: false },
     content,
     channelId: "ch1",
     channel: { sendTyping: vi.fn(async () => undefined), send: vi.fn(async () => undefined) },

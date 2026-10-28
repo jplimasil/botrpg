@@ -59,4 +59,11 @@ describe("chunkMessages", () => {
     const embeds: APIEmbed[] = Array.from({ length: 23 }, (_, i) => ({ title: `${i}` }));
     expect(chunkMessages(embeds).map((m) => m.length)).toEqual([10, 10, 3]);
   });
+
+  it("o limite de 6000 caracteres vale para a soma dos cartões da mesma mensagem", () => {
+    const card = (n: number): APIEmbed => ({ title: "t", description: "x".repeat(n - 1) });
+    const messages = chunkMessages([card(5500), card(5500), card(300), card(200), card(5900)]);
+    expect(messages.map((m) => m.map(embedSize))).toEqual([[5500], [5500, 300, 200], [5900]]);
+    for (const m of messages) expect(m.reduce((n, e) => n + embedSize(e), 0)).toBeLessThanOrEqual(6000);
+  });
 });

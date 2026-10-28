@@ -1,5 +1,5 @@
 import type { APIEmbed, APIEmbedField } from "discord.js";
-import { clip } from "../../util/text.js";
+import { clip, joinLines } from "../../util/text.js";
 import { COLOR } from "./format.js";
 
 /** Limites do Discord para cartões (embeds). */
@@ -30,26 +30,9 @@ export function embedSize(e: APIEmbed): number {
   );
 }
 
-/** Junta linhas em blocos de no máximo `max` caracteres, sem quebrar linhas. */
-function chunkLines(lines: string[], max: number): string[] {
-  const chunks: string[] = [];
-  let current = "";
-  for (const raw of lines) {
-    const line = clip(raw, max);
-    if (current && current.length + 1 + line.length > max) {
-      chunks.push(current);
-      current = line;
-    } else {
-      current = current ? `${current}\n${line}` : line;
-    }
-  }
-  if (current) chunks.push(current);
-  return chunks;
-}
-
 function toFields(sections: Section[]): APIEmbedField[] {
   return sections.flatMap((s) =>
-    chunkLines(s.lines, LIMIT.fieldValue).map((value, i) => ({
+    joinLines(s.lines, LIMIT.fieldValue).map((value, i) => ({
       name: clip(i === 0 ? s.name : `${s.name} (cont.)`, LIMIT.fieldName),
       value,
       ...(s.inline ? { inline: true } : {}),
@@ -69,7 +52,7 @@ export function packCards(header: CardHeader, sections: Section[]): APIEmbed[] {
     return card;
   };
 
-  const descriptions = chunkLines(header.descriptionLines ?? [], LIMIT.description);
+  const descriptions = joinLines(header.descriptionLines ?? [], LIMIT.description);
   let card = open(descriptions[0]);
   for (const d of descriptions.slice(1)) card = open(d);
 
@@ -82,8 +65,21 @@ export function packCards(header: CardHeader, sections: Section[]): APIEmbed[] {
   return cards;
 }
 
+/** Divide os cartões em mensagens: até 10 por mensagem e no máximo 6000 caracteres somando todos eles. */
 export function chunkMessages(embeds: APIEmbed[], per: number = LIMIT.perMessage): APIEmbed[][] {
   const out: APIEmbed[][] = [];
-  for (let i = 0; i < embeds.length; i += per) out.push(embeds.slice(i, i + per));
+  let current: APIEmbed[] = [];
+  let size = 0;
+  for (const e of embeds) {
+    const n = embedSize(e);
+    if (current.length > 0 && (current.length >= per || size + n > LIMIT.total)) {
+      out.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(e);
+    size += n;
+  }
+  if (current.length > 0) out.push(current);
   return out;
 }

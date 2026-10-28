@@ -33,6 +33,6 @@ describe("format", () => {
   });
 
   it("rodapé com os outros comandos do personagem", () => {
-    expect(footer("Preccis", "status")).toBe("Grimório Arcano · !personagem Preccis · !inventario Preccis · !magias Preccis");
+    expect(footer("Preccis", "status")).toBe("Grimório Arcano · !personagem Preccis · !inventario Preccis · !magias Preccis · !meusbuffs Preccis");
   });
 });

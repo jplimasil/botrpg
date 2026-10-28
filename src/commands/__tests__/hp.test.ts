@@ -12,7 +12,7 @@ const PNG = Buffer.from("png");
 function fakeMessage(content: string) {
   const replies: ReplyOptions[] = [];
   const msg: MessageLike = {
-    author: { bot: false, username: "jota_user", displayName: "Jota" },
+    author: { id: "u1", bot: false, username: "jota_user", displayName: "Jota" },
     member: { displayName: "Mestre Jota" },
     content,
     channelId: "ch1",

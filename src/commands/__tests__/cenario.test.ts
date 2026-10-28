@@ -7,7 +7,7 @@ type Reply = { content: string; files?: { attachment: Buffer; name: string }[] }
 function fakeMessage(content: string, channelId = "ch1", bot = false) {
   const replies: Reply[] = [];
   const msg: MessageLike = {
-    author: { bot },
+    author: { id: "u1", bot },
     content,
     channelId,
     channel: { sendTyping: vi.fn(async () => undefined), send: vi.fn(async () => undefined) },

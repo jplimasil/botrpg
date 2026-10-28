@@ -42,9 +42,9 @@ export function plural(n: number, one: string, many: string): string {
   return `${num(n)} ${n === 1 ? one : many}`;
 }
 
-export type CharacterCommand = "personagem" | "status" | "inventario" | "magias";
+export type CharacterCommand = "personagem" | "status" | "inventario" | "magias" | "meusbuffs";
 
-const COMMANDS: CharacterCommand[] = ["personagem", "status", "inventario", "magias"];
+const COMMANDS: CharacterCommand[] = ["personagem", "status", "inventario", "magias", "meusbuffs"];
 
 /** Rodapé com os outros comandos do mesmo personagem (o rodapé não interpreta markdown). */
 export function footer(name: string, current: CharacterCommand): string {

@@ -1,18 +1,25 @@
-import type { APIEmbed } from "discord.js";
+import type { APIActionRowComponent, APIButtonComponent, APIEmbed } from "discord.js";
+
+export type ButtonRow = APIActionRowComponent<APIButtonComponent>;
 
 export interface ReplyOptions {
   content?: string;
   embeds?: APIEmbed[];
   files?: { attachment: Buffer; name: string }[];
+  components?: ButtonRow[];
+  /** Na edição de uma mensagem: anexos antigos que continuam ([] tira todos). */
+  attachments?: [];
+  /** Resposta que só quem clicou vê (botões). */
+  ephemeral?: boolean;
   allowedMentions?: { parse: ("users" | "roles" | "everyone")[]; repliedUser?: boolean };
 }
 
 /** Respostas ecoam texto do usuário e nomes vindos do Grimório: nunca podem mencionar ninguém. */
-const NO_MENTIONS = { parse: [], repliedUser: false } satisfies ReplyOptions["allowedMentions"];
+export const NO_MENTIONS = { parse: [], repliedUser: false } satisfies ReplyOptions["allowedMentions"];
 
 /** O mínimo de uma mensagem do discord.js que os comandos usam (facilita os testes). */
 export interface MessageLike {
-  author: { bot: boolean; username?: string; displayName?: string };
+  author: { id: string; bot: boolean; username?: string; displayName?: string };
   /** Membro do servidor (apelido no servidor); ausente em mensagens diretas. */
   member?: { displayName: string } | null;
   content: string;

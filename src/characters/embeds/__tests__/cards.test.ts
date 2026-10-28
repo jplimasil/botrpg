@@ -20,7 +20,7 @@ describe("!personagem", () => {
     expect(cards[0].title).toBe("📜 Preccis");
     expect(cards[0].description).toBe("Superior · Todas · Nível 666 · XP 99.999.999.999");
     expect(cards[0].thumbnail).toEqual({ url: THUMB });
-    expect(cards[0].footer?.text).toBe("Grimório Arcano · !status Preccis · !inventario Preccis · !magias Preccis");
+    expect(cards[0].footer?.text).toBe("Grimório Arcano · !status Preccis · !inventario Preccis · !magias Preccis · !meusbuffs Preccis");
   });
 
   it("todas as seções, na ordem", () => {
@@ -80,7 +80,7 @@ describe("!status", () => {
     const cards = statusCards(preccis, status, THUMB);
     expect(cards[0].title).toBe("📊 Status — Preccis");
     expect(cards[0].thumbnail).toEqual({ url: THUMB });
-    expect(cards[0].footer?.text).toBe("Grimório Arcano · !personagem Preccis · !inventario Preccis · !magias Preccis");
+    expect(cards[0].footer?.text).toBe("Grimório Arcano · !personagem Preccis · !inventario Preccis · !magias Preccis · !meusbuffs Preccis");
     expect(names(cards)).toEqual(["❤️ Vida", "💧 Mana", "⚡ Energia", "🌌 Cosmos", "⭐ Popularidade", "📐 Requisitos", "🎲 Rolagem"]);
     expect(field(cards, "📐 Requisitos")).toBe("Força **37**\nAgilidade **10**\nTotal: **47 pontos**");
     expect(field(cards, "🎲 Rolagem")).toBe("Instinto **1.200**\nTotal: **1.200 pontos**");
@@ -99,7 +99,7 @@ describe("!inventario", () => {
 
   it("equipado por slot (rótulo do site), mochila com quantidade e moedas", () => {
     expect(cards[0].title).toBe("🎒 Inventário — Preccis");
-    expect(cards[0].footer?.text).toBe("Grimório Arcano · !personagem Preccis · !status Preccis · !magias Preccis");
+    expect(cards[0].footer?.text).toBe("Grimório Arcano · !personagem Preccis · !status Preccis · !magias Preccis · !meusbuffs Preccis");
     expect(names(cards)).toEqual(["🗡️ Equipado", "🎒 Mochila (3/12)", "💰 Moedas"]);
     expect(field(cards, "🗡️ Equipado")).toBe(
       "**Arma:** Cajado — Um simples cajado de madeira\n**Acessório:** Amuleto — Amuleto de proteção básico\n" +
@@ -135,7 +135,7 @@ describe("!magias", () => {
   it("agrupadas por categoria, com efeito, custo e descrição", () => {
     const cards = magiasCards(preccis, THUMB);
     expect(cards[0].title).toBe("📖 Magias — Preccis (3)");
-    expect(cards[0].footer?.text).toBe("Grimório Arcano · !personagem Preccis · !status Preccis · !inventario Preccis");
+    expect(cards[0].footer?.text).toBe("Grimório Arcano · !personagem Preccis · !status Preccis · !inventario Preccis · !meusbuffs Preccis");
     expect(names(cards)).toEqual(["⚔️ Ataque (2)", "💚 Cura (1)"]);
     expect(field(cards, "⚔️ Ataque (2)")).toBe("**Drenar Vida** — Drena 5 pontos de vida do alvo\n**Raio** · Dano 2d6 · 5 mana");
     expect(field(cards, "💚 Cura (1)")).toBe("**Cura Leve** · Cura 1d8 · 2 energia");
