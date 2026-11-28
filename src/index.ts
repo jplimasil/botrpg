@@ -18,6 +18,7 @@ import { fileLinkStore } from "./links/store.js";
 import { portraitPng } from "./render/portraits.js";
 import { renderScenario } from "./render/renderScenario.js";
 import { listScenarios, loadScenarioData } from "./scenarios/load.js";
+import { startTerminal } from "./terminal/falar.js";
 
 let config: Config;
 try {
@@ -50,9 +51,25 @@ const client = new Client({
 
 client.once(Events.ClientReady, (c) => {
   console.log(`Bot conectado como ${c.user.tag}`);
-  if (config.avisosChannelId) void startAvisos(c, config.avisosChannelId);
-  else console.log("Avisos automáticos desligados (defina AVISOS_CANAL_ID no .env para ligar).");
+  if (config.avisosChannelId) {
+    void startAvisos(c, config.avisosChannelId);
+    void startTerminalChannel(c, config.avisosChannelId);
+  } else {
+    console.log("Avisos automáticos desligados (defina AVISOS_CANAL_ID no .env para ligar).");
+  }
 });
+
+/** O que for digitado no terminal do bot vai para o canal dos avisos. */
+async function startTerminalChannel(c: Client<true>, channelId: string) {
+  if (!process.stdin.isTTY) return; // rodando sem terminal (ex.: Docker em segundo plano)
+  const channel = await c.channels.fetch(channelId).catch(() => null);
+  if (!channel || !channel.isSendable()) return; // startAvisos já explica o problema
+  startTerminal({
+    input: process.stdin,
+    send: (content) => channel.send({ content, allowedMentions: { parse: [] } }),
+  });
+  console.log("Digite uma mensagem aqui e aperte Enter para o bot enviar no canal.");
+}
 
 client.on(Events.MessageCreate, (message) => {
   void registry.handle(message);

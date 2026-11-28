@@ -117,6 +117,16 @@ npm run dev               # modo desenvolvimento (reinicia ao salvar)
 
 O console deve mostrar `Bot conectado como <nome do bot>`. Num canal do servidor, digite `!cenario NomeDoCenário`.
 
+### Falar pelo bot
+
+Com `AVISOS_CANAL_ID` preenchido, o que você digitar no terminal do bot (e confirmar com Enter) é enviado pelo bot nesse canal. Use:
+
+```bash
+npm run terminal          # igual ao dev, mas sem reiniciar ao salvar
+```
+
+No `npm run dev` isso não funciona: lá o Enter reinicia o bot. Com `npm start` funciona normalmente.
+
 Para rodar a versão compilada:
 
 ```bash
