@@ -9,3 +9,4 @@ data/
 service-account*.json
 *-firebase-adminsdk-*.json
 chaves/
+altair-bot*.json
