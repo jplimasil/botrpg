@@ -4,6 +4,7 @@ import type { CharacterData, CharacterStatus } from "../characters/kit/types/cha
 import { joinLines } from "../util/text.js";
 import { diffCharacter, diffStatus } from "./diff.js";
 import { listenCollection } from "./listen.js";
+import { createPainelAnnouncer } from "./painel.js";
 import { createWatcher } from "./watcher.js";
 
 /** Limite de texto de uma mensagem do Discord. */
@@ -27,6 +28,8 @@ export async function startAvisos(client: Client<true>, channelId: string): Prom
   // Os status ficam em outra coleção, sem o nome: ele vem das fichas.
   const names = new Map<string, string>();
   const characters = createWatcher<CharacterData>(diffCharacter, send);
+  // Dano e cura do Painel do Mestre saem na hora, sem esperar a ficha assentar.
+  const painel = createPainelAnnouncer(send);
   const statuses = createWatcher<StatusDoc>((before, after) => {
     const name = names.get(after.id);
     return name ? diffStatus(name, before, after) : [];
@@ -38,6 +41,7 @@ export async function startAvisos(client: Client<true>, channelId: string): Prom
       (id, data) => normalizeCharacter({ ...data, id }),
       (list) => {
         for (const c of list) names.set(c.id, c.name);
+        painel.update(list);
         characters.update(list);
       },
     ),

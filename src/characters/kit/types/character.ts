@@ -56,6 +56,15 @@ export interface NoteBlock {
   content: string;
 }
 
+/** Marca do último golpe do Painel do Mestre (o site grava; os avisos anunciam quando o `id` muda). */
+export interface PainelMarca {
+  id: string;
+  tipo: "aplicar" | "desfazer";
+  recurso: ResourceKey;
+  /** Mudança real no recurso (já com os limites): negativa = dano/gasto. */
+  valor: number;
+}
+
 export interface CharacterData {
   id: string;
   name: string;
@@ -85,6 +94,7 @@ export interface CharacterData {
   retrato?: string;
   /** uid do jogador dono da ficha; ausente = sem dono (só o Mestre edita). */
   ownerId?: string;
+  painel?: PainelMarca;
   capacidadeMochila?: number;
 }
 

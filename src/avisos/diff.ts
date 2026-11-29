@@ -25,7 +25,10 @@ function hpBand(hp: Resource): number {
 
 const key = (s: string) => s.trim().toLowerCase();
 
-/** Avisos do que mudou na ficha: subida de nível, conquistas novas e vida entrando numa faixa baixa. */
+/**
+ * Avisos do que mudou na ficha: subida de nível, conquistas novas e vida entrando numa faixa baixa
+ * (as faixas de 25% e 10% só para personagens de jogador).
+ */
 export function diffCharacter(before: CharacterData, after: CharacterData): string[] {
   const name = `**${safe(after.name)}**`;
   const lines: string[] = [];
@@ -37,8 +40,9 @@ export function diffCharacter(before: CharacterData, after: CharacterData): stri
     if (c.trim() && !had.has(key(c))) lines.push(`🏆 ${name} ganhou a conquista **${safe(c)}**`);
   }
 
+  // NPC (sem dono) só avisa quando cai: a porcentagem de vida dos monstros é segredo do Mestre.
   const band = hpBand(after.hp);
-  if (band < hpBand(before.hp)) lines.push(HP_BANDS[band].line(name, hpPercent(after.hp)));
+  if (band < hpBand(before.hp) && (after.ownerId || band === 0)) lines.push(HP_BANDS[band].line(name, hpPercent(after.hp)));
 
   return lines;
 }

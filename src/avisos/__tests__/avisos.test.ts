@@ -22,8 +22,15 @@ describe("diffCharacter", () => {
     expect(diffCharacter(before, after)).toEqual(["🏆 **Cratus** ganhou a conquista **Primeiros Passos**"]);
   });
 
+  it("vida baixa de NPC: só o 'caiu', sem revelar a porcentagem", () => {
+    const hp = (current: number) => char({ name: "Orc", hp: { current, max: 1000 } });
+    expect(diffCharacter(hp(1000), hp(240))).toEqual([]);
+    expect(diffCharacter(hp(240), hp(50))).toEqual([]);
+    expect(diffCharacter(hp(50), hp(0))).toEqual(["☠️ **Orc** caiu (0 de vida)"]);
+  });
+
   it("vida baixa avisa só ao entrar numa faixa pior (25%, 10%, 0)", () => {
-    const hp = (current: number) => char({ name: "Ekom", hp: { current, max: 1000 } });
+    const hp = (current: number) => char({ name: "Ekom", ownerId: "davy", hp: { current, max: 1000 } });
     expect(diffCharacter(hp(1000), hp(300))).toEqual([]);
     expect(diffCharacter(hp(300), hp(240))).toEqual(["🩸 **Ekom** está com 24% de vida"]);
     expect(diffCharacter(hp(240), hp(200))).toEqual([]);
