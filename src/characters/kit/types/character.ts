@@ -83,6 +83,8 @@ export interface CharacterData {
   spells: Spell[];
   notes: string;
   retrato?: string;
+  /** uid do jogador dono da ficha; ausente = sem dono (só o Mestre edita). */
+  ownerId?: string;
   capacidadeMochila?: number;
 }
 

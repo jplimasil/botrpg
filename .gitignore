@@ -5,3 +5,7 @@ dist
 coverage
 .superpowers/
 data/
+# Chave da conta de serviço do Firebase: nunca no Git nem na imagem
+service-account*.json
+*-firebase-adminsdk-*.json
+chaves/

@@ -4,21 +4,22 @@ const docs = new Map<string, Record<string, unknown>>();
 const updates: Array<{ path: string; data: unknown }> = [];
 let offline = false;
 
-vi.mock("firebase/firestore", () => ({
-  doc: (_db: unknown, ...parts: string[]) => parts.join("/"),
-  runTransaction: async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) => {
-    if (offline) throw Object.assign(new Error("Failed to get document because the client is offline."), { code: "unavailable" });
-    const tx = {
-      get: async (path: string) => ({ exists: () => docs.has(path), data: () => docs.get(path) }),
-      update: (path: string, data: Record<string, unknown>) => {
-        updates.push({ path, data });
-        docs.set(path, { ...docs.get(path), ...data });
-      },
-    };
-    return fn(tx);
+vi.mock("../../firebase.js", () => ({
+  db: {
+    doc: (path: string) => path,
+    runTransaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      if (offline) throw Object.assign(new Error("14 UNAVAILABLE: No connection established"), { code: 14 });
+      const tx = {
+        get: async (path: string) => ({ exists: docs.has(path), data: () => docs.get(path) }),
+        update: (path: string, data: Record<string, unknown>) => {
+          updates.push({ path, data });
+          docs.set(path, { ...docs.get(path), ...data });
+        },
+      };
+      return fn(tx);
+    },
   },
 }));
-vi.mock("../../firebase.js", () => ({ db: {} }));
 
 const { applyHp } = await import("../hp.js");
 

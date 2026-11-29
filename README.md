@@ -43,7 +43,7 @@ A busca pelo nome é flexível: ignora maiúsculas e acentos e aceita parte do n
 - Cada conta do Discord liga a um personagem. Várias contas podem ligar ao mesmo personagem, e `!eu sou` com outro nome troca o vínculo.
 - Com o vínculo, digitar o nome continua funcionando: `!status aya` mostra a Aya, e `!dano aya 5` acerta a Aya, mesmo que você seja o Vagro.
 - O vínculo guarda o ID da ficha, então renomear o personagem no Grimório não o desfaz. Se a ficha for apagada, o bot pede um `!eu sou` novo.
-- Os vínculos ficam no arquivo `data/vinculos.json`, na pasta do bot (ou no caminho de `VINCULOS_ARQUIVO`), e não no Grimório: as regras do Firestore não permitem gravar outras coleções. Esse arquivo não vai para o Git. Apagar o arquivo desfaz todos os vínculos.
+- Os vínculos ficam no arquivo `data/vinculos.json`, na pasta do bot (ou no caminho de `VINCULOS_ARQUIVO`), e não no Grimório. Esse arquivo não vai para o Git. Apagar o arquivo desfaz todos os vínculos.
 
 ### Pagar e dar
 
@@ -73,7 +73,7 @@ Como funciona:
 
 O resto do bot só **lê** o Firestore.
 
-> **Atenção:** o bot grava usando as regras abertas do Firestore, que valem até **22/11/2026**. Quando o Grimório ganhar login e as regras forem fechadas, o bot vai precisar de uma credencial própria (conta de serviço do Firebase) para continuar aplicando dano e cura.
+> O bot usa uma **conta de serviço do Firebase** (veja "Chave do Firebase" abaixo), então continua lendo e gravando mesmo com o login e as regras fechadas do Grimório.
 
 ## 1. Criar o bot no Discord
 
@@ -107,7 +107,10 @@ Abra o `.env` e preencha:
 ```
 DISCORD_TOKEN=cole_o_token_aqui
 AVISOS_CANAL_ID=id_do_canal_dos_avisos   # opcional
+GOOGLE_APPLICATION_CREDENTIALS=C:\Users\voce\chaves\altair-bot.json
 ```
+
+A chave do Firebase é obrigatória: veja [Chave do Firebase](#chave-do-firebase-conta-de-serviço) para gerá-la.
 
 Depois rode:
 
@@ -159,12 +162,12 @@ O bot é um processo que fica sempre ligado e não precisa de porta HTTP. Qualqu
 
 ```bash
 docker build -t bot-grimorio .
-docker run -d --restart unless-stopped -v bot-grimorio-dados:/app/data -e DISCORD_TOKEN=seu_token -e AVISOS_CANAL_ID=id_do_canal bot-grimorio
+docker run -d --restart unless-stopped -v bot-grimorio-dados:/app/data -v C:\caminho\altair-bot.json:/run/secrets/firebase.json:ro -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase.json -e DISCORD_TOKEN=seu_token -e AVISOS_CANAL_ID=id_do_canal bot-grimorio
 ```
 
 O `-v bot-grimorio-dados:/app/data` guarda os vínculos do `!eu sou` fora do contêiner; sem ele, cada atualização do bot os apaga. Em serviços como Railway ou Fly.io, crie um volume montado em `/app/data`.
 
-No serviço escolhido, configure `DISCORD_TOKEN` como variável de ambiente ou segredo. Nunca envie o arquivo `.env`.
+No serviço escolhido, configure `DISCORD_TOKEN` e `FIREBASE_SERVICE_ACCOUNT_JSON` (o conteúdo da chave) como variáveis de ambiente ou segredos. Nunca envie o arquivo `.env`.
 
 ## Problemas comuns
 
@@ -175,4 +178,16 @@ No serviço escolhido, configure `DISCORD_TOKEN` como variável de ambiente ou s
 | `…ative a opção "Message Content Intent"…` | Ative a intent em **Bot** no Developer Portal. |
 | O bot fica online mas não responde | Confira se ele tem permissão para ver e escrever no canal. Repetir o comando no mesmo canal em menos de 3 segundos é ignorado. |
 | `Avisos desligados: não encontrei o canal…` | Confira o ID em `AVISOS_CANAL_ID` e se o bot pode ver e escrever nesse canal. |
-| `Não consegui ler o Grimório agora…` | O Firestore não respondeu a tempo. Tente de novo e confira se as regras do Firestore permitem leitura. |
+| `Não consegui ler o Grimório agora…` | O Firestore não respondeu a tempo. Tente de novo e confira a conexão e a chave do Firebase. |
+
+## Chave do Firebase (conta de serviço)
+
+O bot entra no Firestore com uma **conta de serviço**, que pode tudo e ignora as regras do Grimório. Sem ela, o bot não inicia.
+
+1. No [Firebase Console](https://console.firebase.google.com/), projeto `altair-287d5`, abra **⚙️ Configurações do projeto → Contas de serviço**.
+2. Com **Firebase Admin SDK** selecionado, clique em **Gerar nova chave privada** e salve o `.json` **fora da pasta do bot** (por exemplo, `C:\Users\voce\chaves\altair-bot.json`).
+3. No `.env`, aponte para o arquivo: `GOOGLE_APPLICATION_CREDENTIALS=C:\Users\voce\chaves\altair-bot.json`.
+   - Em hospedagens sem arquivo, cole o conteúdo inteiro do `.json` em `FIREBASE_SERVICE_ACCOUNT_JSON` (tem prioridade).
+   - No Docker, monte o arquivo como somente leitura (veja o comando abaixo).
+
+**Cuidados:** a chave dá poder total sobre o banco. Nunca faça commit dela, não cole em chats e não mostre em logs. Se vazar: Google Cloud → **IAM → Contas de serviço** → `firebase-adminsdk-…` → aba **Chaves** → apague a chave e gere outra.

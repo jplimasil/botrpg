@@ -1,11 +1,11 @@
-import { collection, onSnapshot, type DocumentData } from "firebase/firestore";
+import type { DocumentData } from "firebase-admin/firestore";
 import { db } from "../firebase.js";
 
 const RETRY_MS = 30_000;
 
 /**
- * Escuta uma coleção do Grimório em tempo real. Só repassa versões confirmadas pelo servidor
- * (sem rede, o cache vazio pareceria "nenhum documento"). Se a escuta cair, tenta de novo.
+ * Escuta uma coleção do Grimório em tempo real. O Admin SDK não tem cache local: toda versão
+ * vem do servidor. Se a escuta cair, tenta de novo.
  */
 export function listenCollection<T>(
   name: string,
@@ -17,10 +17,8 @@ export function listenCollection<T>(
   let stopped = false;
 
   const start = () => {
-    unsubscribe = onSnapshot(
-      collection(db, name),
+    unsubscribe = db.collection(name).onSnapshot(
       (snap) => {
-        if (snap.metadata.fromCache) return;
         onList(snap.docs.map((d) => read(d.id, d.data())));
       },
       (err) => {

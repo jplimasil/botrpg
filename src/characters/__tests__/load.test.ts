@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const docsByPath = new Map<string, Array<{ id: string; data: () => unknown }>>();
-const docByPath = new Map<string, { exists: () => boolean; data: () => unknown }>();
+const docByPath = new Map<string, { exists: boolean; data: () => unknown }>();
 let offline = false;
-const missing = { exists: () => false, data: () => undefined };
+const missing = { exists: false, data: () => undefined };
 const unavailable = () => Promise.reject(Object.assign(new Error("Failed to get document from server"), { code: "unavailable" }));
 
-vi.mock("firebase/firestore", () => ({
-  collection: (_db: unknown, ...parts: string[]) => parts.join("/"),
-  doc: (_db: unknown, ...parts: string[]) => parts.join("/"),
-  getDocsFromServer: async (path: string) => (offline ? unavailable() : { docs: docsByPath.get(path) ?? [] }),
-  getDocFromServer: async (path: string) => (offline ? unavailable() : (docByPath.get(path) ?? missing)),
+// Admin SDK: sempre lê do servidor (não há cache local); sem rede, a leitura falha.
+vi.mock("../../firebase.js", () => ({
+  db: {
+    collection: (path: string) => ({ get: async () => (offline ? unavailable() : { docs: docsByPath.get(path) ?? [] }) }),
+    doc: (path: string) => ({ get: async () => (offline ? unavailable() : (docByPath.get(path) ?? missing)) }),
+  },
 }));
-vi.mock("../../firebase.js", () => ({ db: {} }));
 
 const { listCharacters, loadStatus } = await import("../load.js");
 
@@ -37,7 +37,7 @@ describe("characters/load", () => {
   it("status ausente devolve null; presente vem normalizado", async () => {
     expect(await loadStatus("p1")).toBeNull();
     docByPath.set("characterStatus/p1", {
-      exists: () => true,
+      exists: true,
       data: () => ({ requisitos: [{ id: 1, name: "Força", value: 37, description: "x" }], rolagem: [] }),
     });
     expect(await loadStatus("p1")).toEqual({ requisitos: [{ id: 1, name: "Força", value: 37, description: "x" }], rolagem: [] });

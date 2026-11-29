@@ -1,14 +1,9 @@
-import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { cert, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { loadServiceAccount } from "./firebaseCredentials.js";
 
-// Configuração web pública do Grimório (projeto altair-287d5). O bot só lê dados; sem analytics.
-const firebaseConfig = {
-  apiKey: "AIzaSyB9b972fbLtsLPFTuMGXJY9PXd-mVRqE1s",
-  authDomain: "altair-287d5.firebaseapp.com",
-  projectId: "altair-287d5",
-  storageBucket: "altair-287d5.firebasestorage.app",
-  messagingSenderId: "17642757505",
-  appId: "1:17642757505:web:207161919ec57d33ae9c80",
-};
+// Firebase Admin com a conta de serviço do projeto altair-287d5: o bot pode tudo (ignora as regras do Firestore).
+// A chave vem de GOOGLE_APPLICATION_CREDENTIALS (caminho) ou FIREBASE_SERVICE_ACCOUNT_JSON (conteúdo).
+const app = initializeApp({ credential: cert(loadServiceAccount(process.env)) });
 
-export const db = getFirestore(initializeApp(firebaseConfig));
+export const db = getFirestore(app);
