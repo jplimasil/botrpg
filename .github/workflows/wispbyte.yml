@@ -1,0 +1,49 @@
+name: Publicar no Wispbyte
+
+# A cada push na main: testa, compila e publica o resultado na branch `wispbyte`.
+# O servidor faz `git pull` dessa branch quando reinicia.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wispbyte
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --testTimeout=30000
+      - run: npm run build
+      - name: Publicar na branch wispbyte
+        run: |
+          pacote="$RUNNER_TEMP/pacote"
+          if git fetch --depth=1 origin wispbyte; then
+            git worktree add -B wispbyte "$pacote" FETCH_HEAD
+          else
+            git worktree add --detach "$pacote"
+            git -C "$pacote" checkout --orphan wispbyte
+            git -C "$pacote" rm -rfq .
+          fi
+          node scripts/build-wispbyte.mjs "$pacote"
+          cd "$pacote"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada mudou no pacote."
+            exit 0
+          fi
+          git commit -m "deploy: ${GITHUB_SHA::7}"
+          git push origin HEAD:wispbyte

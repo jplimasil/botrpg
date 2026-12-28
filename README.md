@@ -170,6 +170,15 @@ O `-v bot-grimorio-dados:/app/data` guarda os vínculos do `!eu sou` fora do con
 
 No serviço escolhido, configure `DISCORD_TOKEN` e `FIREBASE_SERVICE_ACCOUNT_JSON` (o conteúdo da chave) como variáveis de ambiente ou segredos. Nunca envie o arquivo `.env`.
 
+### Wispbyte (atualização pelo GitHub)
+
+A cada `git push` na `main`, o fluxo `.github/workflows/wispbyte.yml` testa, compila e publica o bot pronto na branch `wispbyte`. Não edite essa branch à mão.
+
+1. Dê o `git push` e espere o fluxo ficar verde na aba **Actions** do GitHub.
+2. Reinicie o servidor no Wispbyte. Com `AUTO_UPDATE` ligado, ele faz `git pull` dessa branch antes de iniciar.
+
+Se os testes falharem, nada é publicado e o servidor continua na versão anterior. O `.env`, a chave do Firebase e a pasta `data` existem só no servidor: a atualização não mexe neles, e uma variável nova precisa ser acrescentada no `.env` de lá.
+
 ## Problemas comuns
 
 | Mensagem | O que fazer |
