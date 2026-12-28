@@ -102,5 +102,6 @@ describe("renderScenarioPng", () => {
     expect(png.length).toBeLessThan(8 * 1024 * 1024);
     const { svg, width } = renderScenarioSvg(scenario, elements, characters);
     expect(renderScenarioPng(svg, width).length).toBeGreaterThan(1000);
-  });
+    // Desenhar o PNG de verdade leva uns 6 s neste PC.
+  }, 20_000);
 });

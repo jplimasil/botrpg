@@ -3,7 +3,9 @@ import { normalizeCharacter, normalizeStatus } from "../characters/kit/lib/norma
 import type { CharacterData, CharacterStatus } from "../characters/kit/types/character.js";
 import { joinLines } from "../util/text.js";
 import { diffCharacter, diffStatus } from "./diff.js";
-import { listenCollection } from "./listen.js";
+import { db } from "../firebase.js";
+import { listenCollection, listenQuery } from "./listen.js";
+import { createMissoesAnnouncer, type AceiteBot, type MissaoBot } from "./missoes.js";
 import { createPainelAnnouncer } from "./painel.js";
 import { createWatcher } from "./watcher.js";
 
@@ -35,6 +37,23 @@ export async function startAvisos(client: Client<true>, channelId: string): Prom
     return name ? diffStatus(name, before, after) : [];
   }, send);
 
+  // Mural de Missões: missões novas (com as imagens) e quem aceitou; depois de enviar, marca no Grimório.
+  const missoes = createMissoesAnnouncer({
+    send: async ({ content, files }) => {
+      await channel.send({ content, files, allowedMentions: { parse: [] } });
+    },
+    marcarMissoes: async (ids) => {
+      const batch = db.batch();
+      for (const id of ids) batch.update(db.collection("missoes").doc(id), { anunciada: true });
+      await batch.commit();
+    },
+    marcarAceites: async (ids) => {
+      const batch = db.batch();
+      for (const { missaoId, characterId } of ids) batch.update(db.doc(`missoes/${missaoId}/aceites/${characterId}`), { anunciado: true });
+      await batch.commit();
+    },
+  });
+
   const stops = [
     listenCollection(
       "characters",
@@ -46,6 +65,32 @@ export async function startAvisos(client: Client<true>, channelId: string): Prom
       },
     ),
     listenCollection("characterStatus", (id, data): StatusDoc => ({ ...normalizeStatus(data), id }), (list) => statuses.update(list)),
+    listenCollection(
+      "missoes",
+      (id, d): MissaoBot => ({
+        id,
+        titulo: typeof d.titulo === "string" ? d.titulo : "",
+        recompensa: typeof d.recompensa === "string" ? d.recompensa : "",
+        dificuldade: typeof d.dificuldade === "number" ? d.dificuldade : 1,
+        nivel: typeof d.nivel === "number" ? d.nivel : null,
+        contratante: typeof d.contratante === "string" ? d.contratante : "",
+        local: typeof d.local === "string" ? d.local : "",
+        imagem: typeof d.imagem === "string" ? d.imagem : null,
+        anunciada: d.anunciada === true,
+      }),
+      (list) => missoes.missoes(list),
+    ),
+    listenQuery(
+      "aceites",
+      () => db.collectionGroup("aceites"),
+      (doc): AceiteBot => ({
+        missaoId: doc.ref.parent.parent?.id ?? "",
+        characterId: doc.id,
+        nome: typeof doc.data().nome === "string" ? doc.data().nome : "",
+        anunciado: doc.data().anunciado === true,
+      }),
+      (list) => missoes.aceites(list),
+    ),
   ];
   console.log(`Avisos automáticos ligados no canal #${"name" in channel ? channel.name : channelId}.`);
   return () => {

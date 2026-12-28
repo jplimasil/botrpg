@@ -1,4 +1,4 @@
-import type { DocumentData } from "firebase-admin/firestore";
+import type { DocumentData, Query, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { db } from "../firebase.js";
 
 const RETRY_MS = 30_000;
@@ -12,14 +12,24 @@ export function listenCollection<T>(
   read: (id: string, data: DocumentData) => T,
   onList: (list: T[]) => void,
 ): () => void {
+  return listenQuery(name, () => db.collection(name), (d) => read(d.id, d.data()), onList);
+}
+
+/** Como `listenCollection`, para qualquer consulta (ex.: um grupo de subcoleções). */
+export function listenQuery<T>(
+  name: string,
+  source: () => Query,
+  read: (doc: QueryDocumentSnapshot) => T,
+  onList: (list: T[]) => void,
+): () => void {
   let unsubscribe: (() => void) | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
 
   const start = () => {
-    unsubscribe = db.collection(name).onSnapshot(
+    unsubscribe = source().onSnapshot(
       (snap) => {
-        onList(snap.docs.map((d) => read(d.id, d.data())));
+        onList(snap.docs.map(read));
       },
       (err) => {
         console.error(`Avisos: a escuta de ${name} caiu (${err.message}). Tentando de novo em ${RETRY_MS / 1000} s.`);
