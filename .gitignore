@@ -1,0 +1,11 @@
+node_modules/
+data/
+.env
+altair-bot*.json
+service-account*.json
+*-firebase-adminsdk-*.json
+.gitconfig
+.npm/
+.cache/
+*.log
+*.zip

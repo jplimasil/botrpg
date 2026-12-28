@@ -1,0 +1,27 @@
+import { safe } from "../characters/embeds/format.js";
+/** "🎲 **Akira** (Ana): ` 13 ` ⟵ …"; com várias linhas, o nome vai em cima. */
+export function linhasRolagem(r) {
+    const autor = safe(r.autor) || "Alguém";
+    const nome = r.personagem === null ? `🎲 **${autor}**:` : `🎲 **${safe(r.personagem)}** (${autor}):`;
+    const linhas = r.resultado.split("\n");
+    return linhas.length === 1 ? [`${nome} ${linhas[0]}`] : [nome, ...linhas];
+}
+/** Posta cada rolagem nova uma vez. As feitas antes de o bot ligar ficam só no site. */
+export function createDadosAnnouncer(send) {
+    let ultima = null;
+    let vistas = new Set();
+    return {
+        /** As últimas rolagens da mesa, em qualquer ordem. */
+        update(lista) {
+            const maisNova = lista.reduce((n, r) => Math.max(n, r.criadoEm), ultima ?? 0);
+            if (ultima !== null) {
+                const desde = ultima;
+                const novas = lista.filter((r) => r.criadoEm >= desde && !vistas.has(r.id)).sort((a, b) => a.criadoEm - b.criadoEm);
+                for (const r of novas)
+                    send(linhasRolagem(r));
+            }
+            ultima = maisNova;
+            vistas = new Set(lista.map((r) => r.id));
+        },
+    };
+}

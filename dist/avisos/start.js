@@ -1,0 +1,83 @@
+import { normalizeCharacter, normalizeStatus } from "../characters/kit/lib/normalizeCharacter.js";
+import { joinLines } from "../util/text.js";
+import { diffCharacter, diffStatus } from "./diff.js";
+import { db } from "../firebase.js";
+import { listenCollection, listenQuery } from "./listen.js";
+import { createMissoesAnnouncer } from "./missoes.js";
+import { createPainelAnnouncer } from "./painel.js";
+import { createWatcher } from "./watcher.js";
+/** Limite de texto de uma mensagem do Discord. */
+const MAX_CONTENT = 2000;
+/** Liga os avisos automáticos no canal; devolve a função que desliga, ou null se o canal não serve. */
+export async function startAvisos(client, channelId) {
+    const channel = await client.channels.fetch(channelId).catch(() => null);
+    if (!channel || !channel.isSendable()) {
+        console.error(`Avisos desligados: não encontrei o canal ${channelId} ou não posso escrever nele. Confira AVISOS_CANAL_ID e as permissões do bot.`);
+        return null;
+    }
+    const send = (lines) => {
+        for (const content of joinLines(lines, MAX_CONTENT)) {
+            channel.send({ content, allowedMentions: { parse: [] } }).catch((err) => console.error("Avisos: falha ao enviar:", err));
+        }
+    };
+    // Os status ficam em outra coleção, sem o nome: ele vem das fichas.
+    const names = new Map();
+    const characters = createWatcher(diffCharacter, send);
+    // Dano e cura do Painel do Mestre saem na hora, sem esperar a ficha assentar.
+    const painel = createPainelAnnouncer(send);
+    const statuses = createWatcher((before, after) => {
+        const name = names.get(after.id);
+        return name ? diffStatus(name, before, after) : [];
+    }, send);
+    // Mural de Missões: missões novas (com as imagens) e quem aceitou; depois de enviar, marca no Grimório.
+    const missoes = createMissoesAnnouncer({
+        send: async ({ content, files }) => {
+            await channel.send({ content, files, allowedMentions: { parse: [] } });
+        },
+        marcarMissoes: async (ids) => {
+            const batch = db.batch();
+            for (const id of ids)
+                batch.update(db.collection("missoes").doc(id), { anunciada: true });
+            await batch.commit();
+        },
+        marcarAceites: async (ids) => {
+            const batch = db.batch();
+            for (const { missaoId, characterId } of ids)
+                batch.update(db.doc(`missoes/${missaoId}/aceites/${characterId}`), { anunciado: true });
+            await batch.commit();
+        },
+    });
+    const stops = [
+        listenCollection("characters", (id, data) => normalizeCharacter({ ...data, id }), (list) => {
+            for (const c of list)
+                names.set(c.id, c.name);
+            painel.update(list);
+            characters.update(list);
+        }),
+        listenCollection("characterStatus", (id, data) => ({ ...normalizeStatus(data), id }), (list) => statuses.update(list)),
+        listenCollection("missoes", (id, d) => ({
+            id,
+            titulo: typeof d.titulo === "string" ? d.titulo : "",
+            recompensa: typeof d.recompensa === "string" ? d.recompensa : "",
+            dificuldade: typeof d.dificuldade === "number" ? d.dificuldade : 1,
+            nivel: typeof d.nivel === "number" ? d.nivel : null,
+            contratante: typeof d.contratante === "string" ? d.contratante : "",
+            local: typeof d.local === "string" ? d.local : "",
+            imagem: typeof d.imagem === "string" ? d.imagem : null,
+            anunciada: d.anunciada === true,
+        }), (list) => missoes.missoes(list)),
+        listenQuery("aceites", () => db.collectionGroup("aceites"), (doc) => ({
+            missaoId: doc.ref.parent.parent?.id ?? "",
+            characterId: doc.id,
+            nome: typeof doc.data().nome === "string" ? doc.data().nome : "",
+            anunciado: doc.data().anunciado === true,
+        }), (list) => missoes.aceites(list)),
+    ];
+    console.log(`Avisos automáticos ligados no canal #${"name" in channel ? channel.name : channelId}.`);
+    return () => {
+        for (const stop of stops)
+            stop();
+        characters.stop();
+        statuses.stop();
+    };
+}
