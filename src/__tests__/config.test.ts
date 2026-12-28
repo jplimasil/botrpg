@@ -27,4 +27,11 @@ describe("loadConfig", () => {
   it("recusa um canal que não é um ID", () => {
     expect(() => loadConfig({ DISCORD_TOKEN: "abc", AVISOS_CANAL_ID: "#geral" })).toThrow("AVISOS_CANAL_ID deve ser o ID do canal");
   });
+
+  it("DADOS_CANAL_ID: canal só para as rolagens; sem ele, não saem em canal nenhum", () => {
+    const base = { DISCORD_TOKEN: "x", AVISOS_CANAL_ID: "111111111111111111" };
+    expect(loadConfig(base).dadosChannelId).toBeUndefined();
+    expect(loadConfig({ ...base, DADOS_CANAL_ID: "222222222222222222" }).dadosChannelId).toBe("222222222222222222");
+    expect(() => loadConfig({ ...base, DADOS_CANAL_ID: "dados" })).toThrow(/DADOS_CANAL_ID/);
+  });
 });

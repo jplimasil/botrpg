@@ -107,6 +107,7 @@ Abra o `.env` e preencha:
 ```
 DISCORD_TOKEN=cole_o_token_aqui
 AVISOS_CANAL_ID=id_do_canal_dos_avisos   # opcional
+DADOS_CANAL_ID=id_do_canal_dos_dados     # opcional: rolagens da aba Dados do site (sem ela, não são postadas)
 GOOGLE_APPLICATION_CREDENTIALS=C:\Users\voce\chaves\altair-bot.json
 ```
 

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
 import { startAvisos } from "./avisos/start.js";
+import { startDados } from "./avisos/startDados.js";
 import { listCharacters, loadStatus } from "./characters/load.js";
 import { createAjudaCommand } from "./commands/ajuda.js";
 import { createBuffsCommand } from "./commands/buffs.js";
@@ -51,6 +52,7 @@ const client = new Client({
 
 client.once(Events.ClientReady, (c) => {
   console.log(`Bot conectado como ${c.user.tag}`);
+  if (config.dadosChannelId) void startDados(c, config.dadosChannelId);
   if (config.avisosChannelId) {
     void startAvisos(c, config.avisosChannelId);
     void startTerminalChannel(c, config.avisosChannelId);
