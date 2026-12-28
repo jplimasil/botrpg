@@ -9,10 +9,12 @@ export interface RolagemBot {
   resultado: string;
   /** Milissegundos. */
   criadoEm: number;
+  /** Rolada no próprio Discord: o bot já respondeu lá. */
+  doDiscord: boolean;
 }
 
 /** "🎲 **Akira** (Ana): ` 13 ` ⟵ …"; com várias linhas, o nome vai em cima. */
-export function linhasRolagem(r: RolagemBot): string[] {
+export function linhasRolagem(r: Pick<RolagemBot, "autor" | "personagem" | "resultado">): string[] {
   const autor = safe(r.autor) || "Alguém";
   const nome = r.personagem === null ? `🎲 **${autor}**:` : `🎲 **${safe(r.personagem)}** (${autor}):`;
   const linhas = r.resultado.split("\n");
@@ -29,7 +31,7 @@ export function createDadosAnnouncer(send: (lines: string[]) => void) {
       const maisNova = lista.reduce((n, r) => Math.max(n, r.criadoEm), ultima ?? 0);
       if (ultima !== null) {
         const desde = ultima;
-        const novas = lista.filter((r) => r.criadoEm >= desde && !vistas.has(r.id)).sort((a, b) => a.criadoEm - b.criadoEm);
+        const novas = lista.filter((r) => !r.doDiscord && r.criadoEm >= desde && !vistas.has(r.id)).sort((a, b) => a.criadoEm - b.criadoEm);
         for (const r of novas) send(linhasRolagem(r));
       }
       ultima = maisNova;

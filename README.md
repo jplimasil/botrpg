@@ -38,6 +38,13 @@ A busca pelo nome é flexível: ignora maiúsculas e acentos e aceita parte do n
 - **Quem pode usar:** qualquer pessoa que veja o canal. Cada resposta mostra quem aplicou o dano ou a cura.
 - **Sem espera entre usos:** golpes seguidos no mesmo canal não são ignorados.
 
+### Rolar dados
+
+- No canal de `DADOS_CANAL_ID`, digite a rolagem direto, sem `!`: `d20`, `1d20+5 para acertar`, `4d6kh3`, `6#4d6kh3`. É a mesma sintaxe da aba **Dados** do site (a do Rollem).
+- O bot responde no canal e a rolagem aparece na aba **Dados**, no nome do seu personagem do `!eu sou` (sem ele, no seu nome do Discord).
+- As rolagens feitas no site também saem nesse canal.
+- Se o bot Rollem original também estiver no canal, os dois respondem: tire um deles de lá.
+
 ### Quem é você (`!eu sou`)
 
 - Cada conta do Discord liga a um personagem. Várias contas podem ligar ao mesmo personagem, e `!eu sou` com outro nome troca o vínculo.

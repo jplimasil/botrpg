@@ -7,6 +7,7 @@ const rolagem = (id: string, ms: number, over: Partial<RolagemBot> = {}): Rolage
   personagem: "Akira",
   resultado: "'força', ` 13 ` ⟵ [**6**, 4, 3, ~~2~~] 4d6kh3",
   criadoEm: ms,
+  doDiscord: false,
   ...over,
 });
 
@@ -47,5 +48,12 @@ describe("anúncio das rolagens", () => {
     a.update([rolagem("b", 20)]);
     a.update([rolagem("a", 10)]);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("rolagem feita no Discord não sai de novo: o bot já respondeu lá", () => {
+    const { a, send } = setup();
+    a.update([]);
+    a.update([rolagem("a", 5, { doDiscord: true }), rolagem("b", 6)]);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });

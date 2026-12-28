@@ -36,6 +36,12 @@ const groups = [
       "lib/spells.ts",
     ],
   },
+  {
+    // O mesmo motor de dados do site (o do Rollem).
+    from: "",
+    to: "src/dados/kit",
+    files: ["lib/rollem/LICENSE", "lib/rollem/rollem.js", "lib/rollem/rollem.d.ts", "lib/rollem/random.ts", "features/dados/rolar.ts"],
+  },
 ];
 
 if (!existsSync(grimorioSrc)) {

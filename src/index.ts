@@ -14,6 +14,8 @@ import { createCharacterButtons, createCharacterCommands } from "./commands/pers
 import { createRankingCommand } from "./commands/ranking.js";
 import { createRegistry, NO_MENTIONS, type Command, type ReplyOptions } from "./commands/registry.js";
 import { loadConfig, type Config } from "./config.js";
+import { createDadosDoDiscord } from "./dados/discord.js";
+import { gravarRolagem, nomeDoPersonagem } from "./dados/grimorio.js";
 import { transferCoins, transferItem } from "./economy/transfer.js";
 import { fileLinkStore } from "./links/store.js";
 import { portraitPng } from "./render/portraits.js";
@@ -73,8 +75,14 @@ async function startTerminalChannel(c: Client<true>, channelId: string) {
   console.log("Digite uma mensagem aqui e aperte Enter para o bot enviar no canal.");
 }
 
+const dadosDoDiscord =
+  config.dadosChannelId === undefined
+    ? null
+    : createDadosDoDiscord({ channelId: config.dadosChannelId, links, nome: nomeDoPersonagem, gravar: gravarRolagem });
+
 client.on(Events.MessageCreate, (message) => {
   void registry.handle(message);
+  void dadosDoDiscord?.(message).catch((err: unknown) => console.error("Erro ao rolar os dados:", err));
 });
 
 /** Respostas de botão nunca mencionam ninguém; "só para quem clicou" vira a flag do Discord. */
