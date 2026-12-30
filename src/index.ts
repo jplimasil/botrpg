@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
-import { startAvisos } from "./avisos/start.js";
+import { startFichas, startMissoes } from "./avisos/start.js";
 import { startDados } from "./avisos/startDados.js";
 import { listCharacters, loadStatus } from "./characters/load.js";
 import { createAjudaCommand } from "./commands/ajuda.js";
@@ -55,11 +55,12 @@ const client = new Client({
 client.once(Events.ClientReady, (c) => {
   console.log(`Bot conectado como ${c.user.tag}`);
   if (config.dadosChannelId) void startDados(c, config.dadosChannelId);
+  if (config.fichaChannelId) void startFichas(c, config.fichaChannelId);
   if (config.avisosChannelId) {
-    void startAvisos(c, config.avisosChannelId);
+    void startMissoes(c, config.avisosChannelId);
     void startTerminalChannel(c, config.avisosChannelId);
   } else {
-    console.log("Avisos automáticos desligados (defina AVISOS_CANAL_ID no .env para ligar).");
+    console.log("Avisos das missões desligados (defina AVISOS_CANAL_ID no .env para ligar).");
   }
 });
 

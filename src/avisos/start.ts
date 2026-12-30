@@ -14,13 +14,21 @@ const MAX_CONTENT = 2000;
 
 type StatusDoc = CharacterStatus & { id: string };
 
-/** Liga os avisos automáticos no canal; devolve a função que desliga, ou null se o canal não serve. */
-export async function startAvisos(client: Client<true>, channelId: string): Promise<(() => void) | null> {
+/** O canal, se o bot puder escrever nele; senão explica no console e devolve null. */
+async function canalPara(client: Client<true>, channelId: string, oQue: string, variavel: string) {
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (!channel || !channel.isSendable()) {
-    console.error(`Avisos desligados: não encontrei o canal ${channelId} ou não posso escrever nele. Confira AVISOS_CANAL_ID e as permissões do bot.`);
+    console.error(`${oQue} desligados: não encontrei o canal ${channelId} ou não posso escrever nele. Confira ${variavel} e as permissões do bot.`);
     return null;
   }
+  console.log(`${oQue} ligados no canal #${"name" in channel ? channel.name : channelId}.`);
+  return channel;
+}
+
+/** Liga os avisos das fichas (nível, conquistas, buffs, vida, dano e cura); devolve a função que desliga, ou null se o canal não serve. */
+export async function startFichas(client: Client<true>, channelId: string): Promise<(() => void) | null> {
+  const channel = await canalPara(client, channelId, "Avisos das fichas", "FICHA_CANAL_ID");
+  if (!channel) return null;
   const send = (lines: string[]) => {
     for (const content of joinLines(lines, MAX_CONTENT)) {
       channel.send({ content, allowedMentions: { parse: [] } }).catch((err: unknown) => console.error("Avisos: falha ao enviar:", err));
@@ -37,7 +45,31 @@ export async function startAvisos(client: Client<true>, channelId: string): Prom
     return name ? diffStatus(name, before, after) : [];
   }, send);
 
-  // Mural de Missões: missões novas (com as imagens) e quem aceitou; depois de enviar, marca no Grimório.
+  const stops = [
+    listenCollection(
+      "characters",
+      (id, data) => normalizeCharacter({ ...data, id }),
+      (list) => {
+        for (const c of list) names.set(c.id, c.name);
+        painel.update(list);
+        characters.update(list);
+      },
+    ),
+    listenCollection("characterStatus", (id, data): StatusDoc => ({ ...normalizeStatus(data), id }), (list) => statuses.update(list)),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+    characters.stop();
+    statuses.stop();
+  };
+}
+
+/** Liga os avisos do Mural de Missões; devolve a função que desliga, ou null se o canal não serve. */
+export async function startMissoes(client: Client<true>, channelId: string): Promise<(() => void) | null> {
+  const channel = await canalPara(client, channelId, "Avisos das missões", "AVISOS_CANAL_ID");
+  if (!channel) return null;
+
+  // Missões novas (com as imagens) e quem aceitou; depois de enviar, marca no Grimório.
   const missoes = createMissoesAnnouncer({
     send: async ({ content, files }) => {
       await channel.send({ content, files, allowedMentions: { parse: [] } });
@@ -55,16 +87,6 @@ export async function startAvisos(client: Client<true>, channelId: string): Prom
   });
 
   const stops = [
-    listenCollection(
-      "characters",
-      (id, data) => normalizeCharacter({ ...data, id }),
-      (list) => {
-        for (const c of list) names.set(c.id, c.name);
-        painel.update(list);
-        characters.update(list);
-      },
-    ),
-    listenCollection("characterStatus", (id, data): StatusDoc => ({ ...normalizeStatus(data), id }), (list) => statuses.update(list)),
     listenCollection(
       "missoes",
       (id, d): MissaoBot => ({
@@ -92,10 +114,7 @@ export async function startAvisos(client: Client<true>, channelId: string): Prom
       (list) => missoes.aceites(list),
     ),
   ];
-  console.log(`Avisos automáticos ligados no canal #${"name" in channel ? channel.name : channelId}.`);
   return () => {
     for (const stop of stops) stop();
-    characters.stop();
-    statuses.stop();
   };
 }

@@ -16,6 +16,7 @@ describe("loadConfig", () => {
       token: "abc",
       linksFile: "data/vinculos.json",
       avisosChannelId: "1184939257865977958",
+      fichaChannelId: "1184939257865977958",
     });
     expect(loadConfig({ DISCORD_TOKEN: "abc", AVISOS_CANAL_ID: "" })).toEqual({ token: "abc", linksFile: "data/vinculos.json" });
   });
@@ -26,6 +27,17 @@ describe("loadConfig", () => {
 
   it("recusa um canal que não é um ID", () => {
     expect(() => loadConfig({ DISCORD_TOKEN: "abc", AVISOS_CANAL_ID: "#geral" })).toThrow("AVISOS_CANAL_ID deve ser o ID do canal");
+  });
+
+  it("FICHA_CANAL_ID: canal das fichas; sem ele, os avisos de ficha seguem no canal dos avisos", () => {
+    const base = { DISCORD_TOKEN: "x", AVISOS_CANAL_ID: "111111111111111111" };
+    expect(loadConfig(base).fichaChannelId).toBe("111111111111111111");
+    expect(loadConfig({ ...base, FICHA_CANAL_ID: " 333333333333333333 " })).toMatchObject({
+      avisosChannelId: "111111111111111111",
+      fichaChannelId: "333333333333333333",
+    });
+    expect(loadConfig({ DISCORD_TOKEN: "x", FICHA_CANAL_ID: "333333333333333333" }).avisosChannelId).toBeUndefined();
+    expect(() => loadConfig({ ...base, FICHA_CANAL_ID: "ficha" })).toThrow(/FICHA_CANAL_ID/);
   });
 
   it("DADOS_CANAL_ID: canal só para as rolagens; sem ele, não saem em canal nenhum", () => {
