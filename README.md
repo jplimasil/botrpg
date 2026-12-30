@@ -14,6 +14,8 @@ Bot de Discord que conversa com o **Grimório** (projeto Firebase `altair-287d5`
 | `!magias <nome>` | Magias conhecidas, por categoria (Ataque, Defesa, Cura, Passiva), com efeito, custo e descrição. |
 | `!dano <nome> <valor>` | Tira vida do personagem no Grimório (nunca abaixo de 0). O valor pode ser número (`120`) ou dados (`2d6+3`, `1d8+1d6+2`). |
 | `!cura <nome> <valor>` | Devolve vida ao personagem (nunca acima do máximo), com número ou dados. |
+| `!gastarmana <nome> <valor>` | Tira mana do personagem (nunca abaixo de 0), com número ou dados. Também funciona como `!reduzirmana`. `!recuperarmana` devolve. |
+| `!gastarenergia <nome> <valor>` | O mesmo para a energia. Também funciona como `!reduzirenergia`. `!recuperarenergia` devolve. |
 | `!pagar <nome> <valor> [moeda]` | Seu personagem (o do `!eu sou`) paga ouro, aço ou asteri a outro. Sem moeda, é ouro. Ex.: `!pagar aya 50 ouro`. |
 | `!dar [qtd] <item> para <nome>` | Seu personagem passa um item da mochila para outro. Ex.: `!dar 2 poção de cura para aya`. |
 | `!ranking [campo]` | Tabela do grupo por nível (padrão), xp, ouro, aço, asteri ou popularidade. Também funciona como `!top`. |
@@ -72,7 +74,8 @@ O bot escuta o Grimório em tempo real e avisa num canal quando algo muda na fic
 
 Como funciona:
 
-- **Um canal para cada assunto:** `FICHA_CANAL_ID` (nível, conquistas, vida, dano e cura), `STATUS_CANAL_ID` (aumentos de status e buffs liberados) e `MISSOES_CANAL_ID` (Mural de Missões). Sem `STATUS_CANAL_ID`, os status saem junto das fichas; o que mais ficar sem canal sai em `AVISOS_CANAL_ID`.
+- **Um canal para cada assunto:** `FICHA_CANAL_ID` (nível, conquistas, vida baixa, dano e cura), `STATUS_CANAL_ID` (aumentos de status e buffs liberados) e `MISSOES_CANAL_ID` (Mural de Missões). Sem `STATUS_CANAL_ID`, os status saem junto das fichas; o que mais ficar sem canal sai em `AVISOS_CANAL_ID`.
+- **Quem caiu (0 de vida):** sai em `AVISOS_CANAL_ID`, e não no canal das fichas.
 - **Imagens do `!cenario`:** com `CENARIOS_CANAL_ID`, saem sempre nesse canal, e quem pediu em outro recebe o link dele.
 - **Ligar:** coloque o ID do canal em `AVISOS_CANAL_ID` no `.env` e reinicie o bot. Para copiar o ID, ative o **Modo desenvolvedor** no Discord (Configurações → Avançado) e clique com o botão direito no canal → **Copiar ID do canal**. Sem essa linha, os avisos ficam desligados.
 - **Espera de 5 segundos:** o bot só avisa depois que a ficha fica 5 s sem mudar. Assim, digitar "62" no nível não avisa "6", e vários cliques na vida viram um aviso só.

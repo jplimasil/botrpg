@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeCharacter } from "../../characters/kit/lib/normalizeCharacter.js";
 import type { CharacterData } from "../../characters/kit/types/character.js";
 import { joinLines } from "../../util/text.js";
-import { diffCharacter, diffStatus, hpPercent } from "../diff.js";
+import { diffCharacter, diffQueda, diffStatus, hpPercent } from "../diff.js";
 import { createWatcher } from "../watcher.js";
 
 const char = (over: Partial<CharacterData> & { id?: string; name?: string } = {}): CharacterData => {
@@ -22,11 +22,12 @@ describe("diffCharacter", () => {
     expect(diffCharacter(before, after)).toEqual(["🏆 **Cratus** ganhou a conquista **Primeiros Passos**"]);
   });
 
-  it("vida baixa de NPC: só o 'caiu', sem revelar a porcentagem", () => {
+  it("vida baixa de NPC: só a queda, sem revelar a porcentagem", () => {
     const hp = (current: number) => char({ name: "Orc", hp: { current, max: 1000 } });
     expect(diffCharacter(hp(1000), hp(240))).toEqual([]);
     expect(diffCharacter(hp(240), hp(50))).toEqual([]);
-    expect(diffCharacter(hp(50), hp(0))).toEqual(["☠️ **Orc** caiu (0 de vida)"]);
+    expect(diffCharacter(hp(50), hp(0))).toEqual([]);
+    expect(diffQueda(hp(50), hp(0))).toEqual(["☠️ **Orc** caiu (0 de vida)"]);
   });
 
   it("vida baixa avisa só ao entrar numa faixa pior (25%, 10%, 0)", () => {
@@ -36,7 +37,10 @@ describe("diffCharacter", () => {
     expect(diffCharacter(hp(240), hp(200))).toEqual([]);
     expect(diffCharacter(hp(200), hp(100))).toEqual(["💀 **Ekom** está com 10% de vida"]);
     expect(diffCharacter(hp(1000), hp(3))).toEqual(["💀 **Ekom** está com 1% de vida"]);
-    expect(diffCharacter(hp(3), hp(0))).toEqual(["☠️ **Ekom** caiu (0 de vida)"]);
+    expect(diffQueda(hp(200), hp(100))).toEqual([]);
+    expect(diffCharacter(hp(3), hp(0))).toEqual([]);
+    expect(diffQueda(hp(0), hp(0))).toEqual([]);
+    expect(diffQueda(hp(3), hp(0))).toEqual(["☠️ **Ekom** caiu (0 de vida)"]);
     // Curando não avisa; e depois de curar, cair de novo avisa de novo.
     expect(diffCharacter(hp(0), hp(500))).toEqual([]);
     expect(diffCharacter(hp(500), hp(50))).toEqual(["💀 **Ekom** está com 5% de vida"]);

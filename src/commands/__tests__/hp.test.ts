@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeCharacter } from "../../characters/kit/lib/normalizeCharacter.js";
 import { createAjudaCommand } from "../ajuda.js";
-import { createHpCommands } from "../hp.js";
+import { createHpCommands, createResourceCommands } from "../hp.js";
 import { createRegistry, type Command, type MessageLike, type ReplyOptions } from "../registry.js";
 
 const vagro = normalizeCharacter({ id: "v1", name: "Vagro", hp: { current: 1200, max: 2000 }, retrato: "data:image/png;base64,xx" });
@@ -29,11 +29,13 @@ function setup(over: Partial<Parameters<typeof createHpCommands>[0]> = {}) {
   const deps = {
     list: vi.fn(async () => [vagro, aya, akira]),
     applyHp: vi.fn(async (_id: string, delta: number) => ({ before: 1200, after: Math.max(0, 1200 + delta), max: 2000 })),
+    applyResource: vi.fn(async (_id: string, _key: string, delta: number) => ({ before: 30, after: Math.max(0, 30 + delta), max: 40 })),
     portrait: vi.fn(async (r: string | undefined) => (r ? PNG : undefined)),
     random: () => 0.5,
     ...over,
   };
   const commands: Command[] = createHpCommands(deps);
+  commands.push(...createResourceCommands(deps));
   commands.push(createAjudaCommand(commands));
   const registry = createRegistry(commands); // espera padrão de 3 s: !dano e !cura precisam ignorá-la
   const run = async (text: string) => {
@@ -113,7 +115,46 @@ describe("!dano e !cura", () => {
   it("aparecem no !ajuda", async () => {
     const { run } = setup();
     const [card] = (await run("!ajuda")).replies[0].embeds ?? [];
-    expect(card.fields?.map((f) => f.name)).toEqual(["!dano <nome> <valor>", "!cura <nome> <valor>", "!ajuda"]);
+    expect(card.fields?.map((f) => f.name)).toEqual([
+      "!dano <nome> <valor>", "!cura <nome> <valor>",
+      "!gastarmana <nome> <valor>", "!recuperarmana <nome> <valor>",
+      "!gastarenergia <nome> <valor>", "!recuperarenergia <nome> <valor>", "!ajuda"]);
     expect(card.fields?.[0].value).toBe("Aplica dano na vida de um personagem (número ou dados).\nEx.: `!dano vagro 2d6+3`");
+  });
+});
+
+describe("mana e energia", () => {
+  const maga = normalizeCharacter({ id: "m1", name: "Maga", mp: { current: 30, max: 40 }, energia: { current: 0, max: 10 } });
+  const comMaga = () => setup({ list: vi.fn(async () => [maga]) });
+
+  it("!gastarmana tira da mana, com dados, e mostra o cartão", async () => {
+    const { run, deps } = comMaga();
+    const [card] = (await run("!gastarmana maga 2d6")).replies[0].embeds ?? [];
+    expect(deps.applyResource).toHaveBeenCalledWith("m1", "mp", -8);
+    expect(card.title).toBe("💧 Maga gastou 8 de mana");
+    expect(card.description).toContain("22/40 (era 30)");
+    expect(deps.applyHp).not.toHaveBeenCalled();
+  });
+
+  it("!reduzirmana e !reduzirenergia são outros nomes para gastar", async () => {
+    const { run, deps } = comMaga();
+    await run("!reduzirmana maga 5");
+    expect(deps.applyResource).toHaveBeenCalledWith("m1", "mp", -5);
+  });
+
+  it("recuperar soma", async () => {
+    const { run, deps } = comMaga();
+    await run("!recuperarmana maga 5");
+    await run("!recuperarenergia maga 3");
+    expect(deps.applyResource.mock.calls).toEqual([["m1", "mp", 5], ["m1", "energia", 3]]);
+  });
+
+  it("quem já está zerado ou cheio não grava nada", async () => {
+    const { run, deps } = comMaga();
+    expect((await run("!gastarenergia maga 3")).replies[0].content).toBe("Maga já está sem energia.");
+    const cheia = setup({ list: vi.fn(async () => [{ ...maga, mp: { current: 40, max: 40 } }]) });
+    expect((await cheia.run("!recuperarmana maga 3")).replies[0].content).toBe("Maga já está com a mana cheia.");
+    expect(deps.applyResource).not.toHaveBeenCalled();
+    expect(cheia.deps.applyResource).not.toHaveBeenCalled();
   });
 });

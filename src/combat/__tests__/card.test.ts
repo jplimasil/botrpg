@@ -39,4 +39,16 @@ describe("hpCard", () => {
     const card = hpCard({ kind: "cura", name: "**Aya**", change: { before: 1, after: 2, max: 10 }, amount: 1, line: null, author: "x" });
     expect(card.title).toBe(String.raw`💚 \*\*Aya\*\* recuperou 1 de vida`);
   });
+
+  it("mana: zerar não é cair, e mostra quanto foi pedido", () => {
+    const card = hpCard({ kind: "gastarmana", name: "Aya", change: { before: 5, after: 0, max: 40 }, amount: 8, line: null, author: "Jota" });
+    expect(card.title).toBe("💧 Aya gastou 5 de mana");
+    expect(card.description).toBe("💧 ▱▱▱▱▱▱▱▱▱▱ 0/40 (era 5)\n🪫 Ficou sem mana! (o gasto era de 8)");
+  });
+
+  it("energia recuperada até encher", () => {
+    const card = hpCard({ kind: "recuperarenergia", name: "Aya", change: { before: 5, after: 10, max: 10 }, amount: 8, line: null, author: "Jota" });
+    expect(card.title).toBe("⚡ Aya recuperou 5 de energia");
+    expect(card.description).toContain("✨ Energia cheia! (a recuperação foi de 8)");
+  });
 });

@@ -26,8 +26,8 @@ function hpBand(hp: Resource): number {
 const key = (s: string) => s.trim().toLowerCase();
 
 /**
- * Avisos do que mudou na ficha: subida de nível, conquistas novas e vida entrando numa faixa baixa
- * (as faixas de 25% e 10% só para personagens de jogador).
+ * Avisos do que mudou na ficha: subida de nível, conquistas novas e vida de personagem de jogador
+ * entrando numa faixa baixa (25% e 10%). A queda (0 de vida) é outro aviso: ver diffQueda.
  */
 export function diffCharacter(before: CharacterData, after: CharacterData): string[] {
   const name = `**${safe(after.name)}**`;
@@ -40,11 +40,16 @@ export function diffCharacter(before: CharacterData, after: CharacterData): stri
     if (c.trim() && !had.has(key(c))) lines.push(`🏆 ${name} ganhou a conquista **${safe(c)}**`);
   }
 
-  // NPC (sem dono) só avisa quando cai: a porcentagem de vida dos monstros é segredo do Mestre.
+  // NPC (sem dono) não avisa: a porcentagem de vida dos monstros é segredo do Mestre.
   const band = hpBand(after.hp);
-  if (band < hpBand(before.hp) && (after.ownerId || band === 0)) lines.push(HP_BANDS[band].line(name, hpPercent(after.hp)));
+  if (band < hpBand(before.hp) && after.ownerId && band > 0) lines.push(HP_BANDS[band].line(name, hpPercent(after.hp)));
 
   return lines;
+}
+
+/** Aviso de quem acabou de chegar a 0 de vida (jogador ou NPC). */
+export function diffQueda(before: CharacterData, after: CharacterData): string[] {
+  return hpBand(after.hp) === 0 && hpBand(before.hp) > 0 ? [HP_BANDS[0].line(`**${safe(after.name)}**`)] : [];
 }
 
 /** Aviso dos status que subiram, todos numa linha. */

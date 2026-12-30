@@ -8,8 +8,8 @@ import { createBuffsCommand } from "./commands/buffs.js";
 import { createCenarioCommand } from "./commands/cenario.js";
 import { createEconomyCommands } from "./commands/economia.js";
 import { createEuCommand } from "./commands/eu.js";
-import { applyHp } from "./combat/hp.js";
-import { createHpCommands } from "./commands/hp.js";
+import { applyHp, applyResource } from "./combat/hp.js";
+import { createHpCommands, createResourceCommands } from "./commands/hp.js";
 import { createCharacterButtons, createCharacterCommands } from "./commands/personagem.js";
 import { createRankingCommand } from "./commands/ranking.js";
 import { createRegistry, NO_MENTIONS, type Command, type ReplyOptions } from "./commands/registry.js";
@@ -54,6 +54,7 @@ const commands: Command[] = [
   createEuCommand({ list: listCharacters, links }),
   ...createCharacterCommands(characterDeps),
   ...createHpCommands({ list: listCharacters, applyHp, portrait: portraitPng, links }),
+  ...createResourceCommands({ list: listCharacters, applyResource, portrait: portraitPng, links }),
   ...createEconomyCommands({ list: listCharacters, links, transferCoins, transferItem }),
   createRankingCommand({ list: listCharacters }),
   createCenarioCommand({ list: listScenarios, load: loadScenarioData, render: renderScenario, canal: canalDosCenarios(config.cenariosChannelId) }),
@@ -71,7 +72,7 @@ client.once(Events.ClientReady, (c) => {
   if (config.dadosChannelId) void startDados(c, config.dadosChannelId);
   const { avisosChannelId, fichaChannelId, statusChannelId, missoesChannelId } = config;
   const fichas = fichaChannelId ?? statusChannelId;
-  if (fichas) void startFichas(c, fichas, statusChannelId ?? fichas);
+  if (fichas) void startFichas(c, fichas, statusChannelId ?? fichas, avisosChannelId ?? fichas);
   else console.log("Avisos das fichas desligados (defina FICHA_CANAL_ID no .env para ligar).");
   if (missoesChannelId) void startMissoes(c, missoesChannelId);
   else console.log("Avisos das missões desligados (defina MISSOES_CANAL_ID no .env para ligar).");

@@ -2,7 +2,7 @@ import type { Client, SendableChannels } from "discord.js";
 import { normalizeCharacter, normalizeStatus } from "../characters/kit/lib/normalizeCharacter.js";
 import type { CharacterData, CharacterStatus } from "../characters/kit/types/character.js";
 import { joinLines } from "../util/text.js";
-import { diffCharacter, diffStatus, diffValores } from "./diff.js";
+import { diffCharacter, diffQueda, diffStatus, diffValores } from "./diff.js";
 import { db } from "../firebase.js";
 import { listenCollection, listenQuery } from "./listen.js";
 import { createMissoesAnnouncer, type AceiteBot, type MissaoBot } from "./missoes.js";
@@ -34,13 +34,14 @@ const enviarLinhas = (channel: SendableChannels | null) => (lines: string[]) => 
 };
 
 /**
- * Liga os avisos das fichas (nível, conquistas, vida, dano e cura) e os de status (aumentos e buffs), cada um no seu canal;
+ * Liga os avisos das fichas (nível, conquistas, vida baixa, dano e cura), os de status (aumentos e buffs) e os de quem caiu, cada um no seu canal;
  * devolve a função que desliga, ou null se nenhum canal serve.
  */
-export async function startFichas(client: Client<true>, channelId: string, statusChannelId: string): Promise<(() => void) | null> {
+export async function startFichas(client: Client<true>, channelId: string, statusChannelId: string, quedasChannelId: string): Promise<(() => void) | null> {
   const channel = await canalPara(client, channelId, "Avisos das fichas", "FICHA_CANAL_ID");
   const statusChannel = await canalPara(client, statusChannelId, "Avisos de status", "STATUS_CANAL_ID");
-  if (!channel && !statusChannel) return null;
+  const quedasChannel = await canalPara(client, quedasChannelId, "Avisos de queda", "AVISOS_CANAL_ID");
+  if (!channel && !statusChannel && !quedasChannel) return null;
   const send = enviarLinhas(channel);
 
   // Os status ficam em outra coleção, sem o nome: ele vem das fichas.
@@ -48,6 +49,7 @@ export async function startFichas(client: Client<true>, channelId: string, statu
   /** Personagens de jogador: os números dos NPCs são segredo do Mestre. */
   const deJogador = new Set<string>();
   const characters = createWatcher<CharacterData>(diffCharacter, send);
+  const quedas = createWatcher<CharacterData>(diffQueda, enviarLinhas(quedasChannel));
   // Dano e cura do Painel do Mestre saem na hora, sem esperar a ficha assentar.
   const painel = createPainelAnnouncer(send);
   const statuses = createWatcher<StatusDoc>((before, after) => {
@@ -68,6 +70,7 @@ export async function startFichas(client: Client<true>, channelId: string, statu
         }
         painel.update(list);
         characters.update(list);
+        quedas.update(list);
       },
     ),
     listenCollection("characterStatus", (id, data): StatusDoc => ({ ...normalizeStatus(data), id }), (list) => statuses.update(list)),
@@ -75,6 +78,7 @@ export async function startFichas(client: Client<true>, channelId: string, statu
   return () => {
     for (const stop of stops) stop();
     characters.stop();
+    quedas.stop();
     statuses.stop();
   };
 }

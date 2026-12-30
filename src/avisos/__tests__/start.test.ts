@@ -43,8 +43,16 @@ describe("canal de cada aviso", () => {
     vi.restoreAllMocks();
   });
 
+  it("queda vai para o canal geral, sem repetir no das fichas", async () => {
+    await startFichas(client, "ficha", "status", "geral");
+    muda("characters", "aya", { name: "Aya", ownerId: "u", hp: { current: 50, max: 100 } });
+    muda("characters", "aya", { name: "Aya", ownerId: "u", hp: { current: 0, max: 100 } });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(enviados).toEqual([["geral", "☠️ **Aya** caiu (0 de vida)"]]);
+  });
+
   it("ficha, status e missão vão cada um para o seu canal", async () => {
-    await startFichas(client, "ficha", "status");
+    await startFichas(client, "ficha", "status", "geral");
     await startMissoes(client, "missoes");
 
     muda("characters", "aya", { name: "Aya", level: 61 });

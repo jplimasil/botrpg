@@ -21,7 +21,7 @@ vi.mock("../../firebase.js", () => ({
   },
 }));
 
-const { applyHp } = await import("../hp.js");
+const { applyHp, applyResource } = await import("../hp.js");
 
 beforeEach(() => {
   docs.clear();
@@ -35,6 +35,13 @@ describe("applyHp", () => {
     expect(await applyHp("v1", -120)).toEqual({ before: 1200, after: 1080, max: 2000 });
     expect(updates).toEqual([{ path: "characters/v1", data: { hp: { current: 1080, max: 2000 } } }]);
     expect(docs.get("characters/v1")?.notes).toBe("x");
+  });
+
+  it("mana e energia mudam só o próprio campo, com os mesmos limites", async () => {
+    docs.set("characters/v1", { hp: { current: 5, max: 10 }, mp: { current: 30, max: 40 }, energia: { current: 8, max: 10 } });
+    expect(await applyResource("v1", "mp", -12)).toEqual({ before: 30, after: 18, max: 40 });
+    expect(await applyResource("v1", "energia", -50)).toEqual({ before: 8, after: 0, max: 10 });
+    expect(updates.map((u) => u.data)).toEqual([{ mp: { current: 18, max: 40 } }, { energia: { current: 0, max: 10 } }]);
   });
 
   it("limita entre 0 e o máximo, como o site", async () => {
