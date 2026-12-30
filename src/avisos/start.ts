@@ -1,8 +1,8 @@
-import type { Client } from "discord.js";
+import type { Client, SendableChannels } from "discord.js";
 import { normalizeCharacter, normalizeStatus } from "../characters/kit/lib/normalizeCharacter.js";
 import type { CharacterData, CharacterStatus } from "../characters/kit/types/character.js";
 import { joinLines } from "../util/text.js";
-import { diffCharacter, diffStatus } from "./diff.js";
+import { diffCharacter, diffStatus, diffValores } from "./diff.js";
 import { db } from "../firebase.js";
 import { listenCollection, listenQuery } from "./listen.js";
 import { createMissoesAnnouncer, type AceiteBot, type MissaoBot } from "./missoes.js";
@@ -25,32 +25,47 @@ async function canalPara(client: Client<true>, channelId: string, oQue: string, 
   return channel;
 }
 
-/** Liga os avisos das fichas (nível, conquistas, buffs, vida, dano e cura); devolve a função que desliga, ou null se o canal não serve. */
-export async function startFichas(client: Client<true>, channelId: string): Promise<(() => void) | null> {
+/** Envia linhas de texto no canal; sem canal, não envia nada. */
+const enviarLinhas = (channel: SendableChannels | null) => (lines: string[]) => {
+  if (!channel) return;
+  for (const content of joinLines(lines, MAX_CONTENT)) {
+    channel.send({ content, allowedMentions: { parse: [] } }).catch((err: unknown) => console.error("Avisos: falha ao enviar:", err));
+  }
+};
+
+/**
+ * Liga os avisos das fichas (nível, conquistas, vida, dano e cura) e os de status (aumentos e buffs), cada um no seu canal;
+ * devolve a função que desliga, ou null se nenhum canal serve.
+ */
+export async function startFichas(client: Client<true>, channelId: string, statusChannelId: string): Promise<(() => void) | null> {
   const channel = await canalPara(client, channelId, "Avisos das fichas", "FICHA_CANAL_ID");
-  if (!channel) return null;
-  const send = (lines: string[]) => {
-    for (const content of joinLines(lines, MAX_CONTENT)) {
-      channel.send({ content, allowedMentions: { parse: [] } }).catch((err: unknown) => console.error("Avisos: falha ao enviar:", err));
-    }
-  };
+  const statusChannel = await canalPara(client, statusChannelId, "Avisos de status", "STATUS_CANAL_ID");
+  if (!channel && !statusChannel) return null;
+  const send = enviarLinhas(channel);
 
   // Os status ficam em outra coleção, sem o nome: ele vem das fichas.
   const names = new Map<string, string>();
+  /** Personagens de jogador: os números dos NPCs são segredo do Mestre. */
+  const deJogador = new Set<string>();
   const characters = createWatcher<CharacterData>(diffCharacter, send);
   // Dano e cura do Painel do Mestre saem na hora, sem esperar a ficha assentar.
   const painel = createPainelAnnouncer(send);
   const statuses = createWatcher<StatusDoc>((before, after) => {
     const name = names.get(after.id);
-    return name ? diffStatus(name, before, after) : [];
-  }, send);
+    if (!name) return [];
+    return [...(deJogador.has(after.id) ? diffValores(name, before, after) : []), ...diffStatus(name, before, after)];
+  }, enviarLinhas(statusChannel));
 
   const stops = [
     listenCollection(
       "characters",
       (id, data) => normalizeCharacter({ ...data, id }),
       (list) => {
-        for (const c of list) names.set(c.id, c.name);
+        for (const c of list) {
+          names.set(c.id, c.name);
+          if (c.ownerId) deJogador.add(c.id);
+          else deJogador.delete(c.id);
+        }
         painel.update(list);
         characters.update(list);
       },
@@ -66,7 +81,7 @@ export async function startFichas(client: Client<true>, channelId: string): Prom
 
 /** Liga os avisos do Mural de Missões; devolve a função que desliga, ou null se o canal não serve. */
 export async function startMissoes(client: Client<true>, channelId: string): Promise<(() => void) | null> {
-  const channel = await canalPara(client, channelId, "Avisos das missões", "AVISOS_CANAL_ID");
+  const channel = await canalPara(client, channelId, "Avisos das missões", "MISSOES_CANAL_ID");
   if (!channel) return null;
 
   // Missões novas (com as imagens) e quem aceitou; depois de enviar, marca no Grimório.

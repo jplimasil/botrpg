@@ -47,6 +47,16 @@ export function diffCharacter(before: CharacterData, after: CharacterData): stri
   return lines;
 }
 
+/** Aviso dos status que subiram, todos numa linha. */
+export function diffValores(name: string, before: CharacterStatus, after: CharacterStatus): string[] {
+  const antes = new Map([...before.requisitos, ...before.rolagem].map((a) => [key(a.name), a.value]));
+  const subiram = [...after.requisitos, ...after.rolagem].flatMap((a) => {
+    const era = antes.get(key(a.name));
+    return era !== undefined && a.value > era ? [`${safe(a.name)} (${num(era)} → ${num(a.value)})`] : [];
+  });
+  return subiram.length > 0 ? [`💪 **${safe(name)}** aumentou ${subiram.join(", ")}`] : [];
+}
+
 /** Avisos dos marcos de buff que o personagem acabou de alcançar (ver !meusbuffs). */
 export function diffStatus(name: string, before: CharacterStatus, after: CharacterStatus): string[] {
   const had = new Map(characterBuffs(before).map((b) => [b.status.name, new Set(b.unlocked.map((l) => l.level))]));

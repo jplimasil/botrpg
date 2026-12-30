@@ -36,13 +36,27 @@ const links = fileLinkStore(config.linksFile);
 const characterDeps = { list: listCharacters, loadStatus, portrait: portraitPng, links };
 const characterButtons = createCharacterButtons(characterDeps);
 
+/** Onde o !cenario posta as imagens; o canal só é buscado na hora, com o bot já conectado. */
+function canalDosCenarios(id: string | undefined) {
+  if (!id) return undefined;
+  return {
+    id,
+    send: async (options: ReplyOptions) => {
+      const channel = await client.channels.fetch(id);
+      if (!channel?.isSendable()) throw new Error(`não posso escrever no canal ${id}`);
+      const { ephemeral: _, ...o } = options;
+      return channel.send({ ...o, allowedMentions: NO_MENTIONS });
+    },
+  };
+}
+
 const commands: Command[] = [
   createEuCommand({ list: listCharacters, links }),
   ...createCharacterCommands(characterDeps),
   ...createHpCommands({ list: listCharacters, applyHp, portrait: portraitPng, links }),
   ...createEconomyCommands({ list: listCharacters, links, transferCoins, transferItem }),
   createRankingCommand({ list: listCharacters }),
-  createCenarioCommand({ list: listScenarios, load: loadScenarioData, render: renderScenario }),
+  createCenarioCommand({ list: listScenarios, load: loadScenarioData, render: renderScenario, canal: canalDosCenarios(config.cenariosChannelId) }),
   createBuffsCommand(),
 ];
 commands.push(createAjudaCommand(commands));
@@ -55,13 +69,13 @@ const client = new Client({
 client.once(Events.ClientReady, (c) => {
   console.log(`Bot conectado como ${c.user.tag}`);
   if (config.dadosChannelId) void startDados(c, config.dadosChannelId);
-  if (config.fichaChannelId) void startFichas(c, config.fichaChannelId);
-  if (config.avisosChannelId) {
-    void startMissoes(c, config.avisosChannelId);
-    void startTerminalChannel(c, config.avisosChannelId);
-  } else {
-    console.log("Avisos das missões desligados (defina AVISOS_CANAL_ID no .env para ligar).");
-  }
+  const { avisosChannelId, fichaChannelId, statusChannelId, missoesChannelId } = config;
+  const fichas = fichaChannelId ?? statusChannelId;
+  if (fichas) void startFichas(c, fichas, statusChannelId ?? fichas);
+  else console.log("Avisos das fichas desligados (defina FICHA_CANAL_ID no .env para ligar).");
+  if (missoesChannelId) void startMissoes(c, missoesChannelId);
+  else console.log("Avisos das missões desligados (defina MISSOES_CANAL_ID no .env para ligar).");
+  if (avisosChannelId) void startTerminalChannel(c, avisosChannelId);
 });
 
 /** O que for digitado no terminal do bot vai para o canal dos avisos. */

@@ -3,7 +3,7 @@ import type { Scenario, ScenarioElement } from "../render/kit/model/types.js";
 import { normalize } from "../scenarios/find.js";
 import { relativeTime } from "../util/relativeTime.js";
 import { lookup } from "./lookup.js";
-import type { Command, MessageLike } from "./registry.js";
+import type { Command, MessageLike, ReplyOptions } from "./registry.js";
 
 export interface CenarioDeps {
   list(): Promise<Scenario[]>;
@@ -11,6 +11,8 @@ export interface CenarioDeps {
   render(scenario: Scenario, elements: ScenarioElement[], characters: ReadonlyMap<string, CharacterInfo>): Buffer;
   /** Pedidos que podem esperar na fila além do que está sendo desenhado. */
   queueLimit?: number;
+  /** Canal onde as imagens são postadas; sem ele, saem onde foram pedidas. */
+  canal?: { id: string; send(options: ReplyOptions): Promise<unknown> };
 }
 
 const READ_ERROR = "Não consegui ler o Grimório agora. Tente de novo em instantes.";
@@ -42,6 +44,23 @@ export function createCenarioCommand(deps: CenarioDeps): Command {
     });
     chain = run.catch(() => undefined);
     return run;
+  }
+
+  /** Posta no canal dos cenários e diz onde está; sem esse canal (ou se ele falhar), responde ali mesmo. */
+  async function entregar(message: MessageLike, nome: string, imagem: ReplyOptions): Promise<void> {
+    const { canal } = deps;
+    if (canal && canal.id !== message.channelId) {
+      try {
+        await canal.send(imagem);
+      } catch (err) {
+        console.error("Não consegui postar no canal dos cenários (confira CENARIOS_CANAL_ID e as permissões do bot):", err);
+        await message.reply(imagem);
+        return;
+      }
+      await message.reply({ content: `🗺️ **${nome}** está em <#${canal.id}>.` });
+      return;
+    }
+    await message.reply(imagem);
   }
 
   async function run(message: MessageLike, args: string): Promise<void> {
@@ -77,7 +96,10 @@ export function createCenarioCommand(deps: CenarioDeps): Command {
     }
     try {
       const { png, count } = await job;
-      await message.reply({ content: summary(scenario, count), files: [{ attachment: png, name: `cenario-${slug(scenario.name)}.png` }] });
+      await entregar(message, scenario.name, {
+        content: summary(scenario, count),
+        files: [{ attachment: png, name: `cenario-${slug(scenario.name)}.png` }],
+      });
     } catch (err) {
       console.error(`Falha ao desenhar o cenário ${scenario.id}:`, err);
       await message.reply({ content: READ_ERROR });

@@ -17,6 +17,8 @@ describe("loadConfig", () => {
       linksFile: "data/vinculos.json",
       avisosChannelId: "1184939257865977958",
       fichaChannelId: "1184939257865977958",
+      statusChannelId: "1184939257865977958",
+      missoesChannelId: "1184939257865977958",
     });
     expect(loadConfig({ DISCORD_TOKEN: "abc", AVISOS_CANAL_ID: "" })).toEqual({ token: "abc", linksFile: "data/vinculos.json" });
   });
@@ -38,6 +40,23 @@ describe("loadConfig", () => {
     });
     expect(loadConfig({ DISCORD_TOKEN: "x", FICHA_CANAL_ID: "333333333333333333" }).avisosChannelId).toBeUndefined();
     expect(() => loadConfig({ ...base, FICHA_CANAL_ID: "ficha" })).toThrow(/FICHA_CANAL_ID/);
+  });
+
+  it("STATUS, MISSOES e CENARIOS têm canal próprio; sem eles, status segue a ficha e missões seguem os avisos", () => {
+    const [a, f, s, m, c] = ["1", "2", "3", "4", "5"].map((n) => n.repeat(18));
+    const base = { DISCORD_TOKEN: "x", AVISOS_CANAL_ID: a, FICHA_CANAL_ID: f };
+    const padrao = loadConfig(base);
+    expect(padrao).toMatchObject({ statusChannelId: f, missoesChannelId: a });
+    expect(padrao.cenariosChannelId).toBeUndefined();
+    expect(loadConfig({ ...base, STATUS_CANAL_ID: s, MISSOES_CANAL_ID: m, CENARIOS_CANAL_ID: c })).toMatchObject({
+      fichaChannelId: f,
+      statusChannelId: s,
+      missoesChannelId: m,
+      cenariosChannelId: c,
+    });
+    for (const nome of ["STATUS_CANAL_ID", "MISSOES_CANAL_ID", "CENARIOS_CANAL_ID"]) {
+      expect(() => loadConfig({ ...base, [nome]: "geral" })).toThrow(nome);
+    }
   });
 
   it("DADOS_CANAL_ID: canal só para as rolagens; sem ele, não saem em canal nenhum", () => {

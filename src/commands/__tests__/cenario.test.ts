@@ -57,6 +57,34 @@ describe("!cenario", () => {
     expect(replies[0].content).toBe("🗺️ **Floresta Sombria** · 30×20 · 2 elementos · atualizado há 5 minutos");
   });
 
+  it("com canal dos cenários, a imagem sai lá e quem pediu recebe só o caminho", async () => {
+    const send = vi.fn(async () => undefined);
+    const { registry } = setup({ canal: { id: "mapas", send } });
+    const { msg, replies } = fakeMessage("!cenario floresta sombria");
+    await registry.handle(msg);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Floresta Sombria"), files: [expect.anything()] }));
+    expect(replies).toEqual([expect.objectContaining({ content: "🗺️ **Floresta Sombria** está em <#mapas>." })]);
+    expect(replies[0].files).toBeUndefined();
+  });
+
+  it("pedido feito no próprio canal dos cenários é respondido ali", async () => {
+    const send = vi.fn(async () => undefined);
+    const { registry } = setup({ canal: { id: "mapas", send } });
+    const { msg, replies } = fakeMessage("!cenario floresta sombria", "mapas");
+    await registry.handle(msg);
+    expect(send).not.toHaveBeenCalled();
+    expect(replies[0].files).toHaveLength(1);
+  });
+
+  it("se o canal dos cenários falhar, a imagem sai onde foi pedida", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const { registry } = setup({ canal: { id: "mapas", send: vi.fn(async () => Promise.reject(new Error("sem permissão"))) } });
+    const { msg, replies } = fakeMessage("!cenario floresta sombria");
+    await registry.handle(msg);
+    expect(replies).toHaveLength(1);
+    expect(replies[0].files).toHaveLength(1);
+  });
+
   it("nunca deixa a resposta mencionar alguém (@everyone, @here, cargos, usuários)", async () => {
     const { registry } = setup();
     const { msg } = fakeMessage("!cenario @everyone");

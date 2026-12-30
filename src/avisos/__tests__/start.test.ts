@@ -43,17 +43,21 @@ describe("canal de cada aviso", () => {
     vi.restoreAllMocks();
   });
 
-  it("ficha vai para o canal das fichas e missão para o dos avisos", async () => {
-    await startFichas(client, "ficha");
-    await startMissoes(client, "avisos");
+  it("ficha, status e missão vão cada um para o seu canal", async () => {
+    await startFichas(client, "ficha", "status");
+    await startMissoes(client, "missoes");
 
     muda("characters", "aya", { name: "Aya", level: 61 });
     muda("characters", "aya", { name: "Aya", level: 62 });
+    const forca = (value: number) => ({ requisitos: [{ id: 1, name: "Força", value }], rolagem: [] });
+    muda("characterStatus", "aya", forca(49));
+    muda("characterStatus", "aya", forca(50));
     muda("missoes", "m1", { titulo: "Caçada" });
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(enviados.map(([canal]) => canal).sort()).toEqual(["avisos", "ficha"]);
+    expect(enviados.map(([canal]) => canal).sort()).toEqual(["ficha", "missoes", "status"]);
     expect(enviados.find(([c]) => c === "ficha")![1]).toContain("subiu para o nível 62");
-    expect(enviados.find(([c]) => c === "avisos")![1]).toContain("Caçada");
+    expect(enviados.find(([c]) => c === "missoes")![1]).toContain("Caçada");
+    expect(enviados.find(([c]) => c === "status")![1]).toContain("🔓 **Aya** liberou");
   });
 });

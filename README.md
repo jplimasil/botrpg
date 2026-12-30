@@ -66,12 +66,14 @@ O bot escuta o Grimório em tempo real e avisa num canal quando algo muda na fic
 
 - `📈 Aya subiu para o nível 62`
 - `🏆 Cratus ganhou a conquista Primeiros Passos`
+- `💪 Aya aumentou Força (48 → 50)` (só personagens de jogador)
 - `🔓 Vagro liberou Músculos Divinos (Força 50)` quando um status sobe e alcança um marco da tabela de buffs (veja `!buffs` e `!meusbuffs`)
 - `🩸 Ekom está com 24% de vida` (abaixo de 25%), `💀 Ekom está com 10% de vida` (abaixo de 10%), `☠️ Ekom caiu (0 de vida)`
 
 Como funciona:
 
-- **Canal das fichas:** com `FICHA_CANAL_ID`, os avisos acima vão para esse canal, e `AVISOS_CANAL_ID` fica com as missões. Sem ele, tudo sai em `AVISOS_CANAL_ID`.
+- **Um canal para cada assunto:** `FICHA_CANAL_ID` (nível, conquistas, vida, dano e cura), `STATUS_CANAL_ID` (aumentos de status e buffs liberados) e `MISSOES_CANAL_ID` (Mural de Missões). Sem `STATUS_CANAL_ID`, os status saem junto das fichas; o que mais ficar sem canal sai em `AVISOS_CANAL_ID`.
+- **Imagens do `!cenario`:** com `CENARIOS_CANAL_ID`, saem sempre nesse canal, e quem pediu em outro recebe o link dele.
 - **Ligar:** coloque o ID do canal em `AVISOS_CANAL_ID` no `.env` e reinicie o bot. Para copiar o ID, ative o **Modo desenvolvedor** no Discord (Configurações → Avançado) e clique com o botão direito no canal → **Copiar ID do canal**. Sem essa linha, os avisos ficam desligados.
 - **Espera de 5 segundos:** o bot só avisa depois que a ficha fica 5 s sem mudar. Assim, digitar "62" no nível não avisa "6", e vários cliques na vida viram um aviso só.
 - **Vida baixa** avisa só quando a vida entra numa faixa pior (25%, 10%, 0). Curar não avisa; se a vida cair de novo depois, avisa de novo.
@@ -115,6 +117,9 @@ Abra o `.env` e preencha:
 ```
 DISCORD_TOKEN=cole_o_token_aqui
 AVISOS_CANAL_ID=id_do_canal_dos_avisos   # opcional
+STATUS_CANAL_ID=id_do_canal_de_status    # opcional
+MISSOES_CANAL_ID=id_do_canal_das_missoes # opcional
+CENARIOS_CANAL_ID=id_do_canal_dos_mapas  # opcional: imagens do !cenario
 FICHA_CANAL_ID=id_do_canal_das_fichas    # opcional: avisos das fichas (sem ela, usam AVISOS_CANAL_ID)
 DADOS_CANAL_ID=id_do_canal_dos_dados     # opcional: rolagens da aba Dados do site (sem ela, não são postadas)
 GOOGLE_APPLICATION_CREDENTIALS=C:\Users\voce\chaves\altair-bot.json
@@ -196,7 +201,7 @@ Se os testes falharem, nada é publicado e o servidor continua na versão anteri
 | `Token inválido…` | Gere um token novo em **Bot → Reset Token** e atualize o `.env`. |
 | `…ative a opção "Message Content Intent"…` | Ative a intent em **Bot** no Developer Portal. |
 | O bot fica online mas não responde | Confira se ele tem permissão para ver e escrever no canal. Repetir o comando no mesmo canal em menos de 3 segundos é ignorado. |
-| `Avisos das fichas/missões desligados: não encontrei o canal…` | Confira o ID em `FICHA_CANAL_ID` ou `AVISOS_CANAL_ID` e se o bot pode ver e escrever nesse canal. |
+| `Avisos das fichas/missões desligados: não encontrei o canal…` | Confira o ID na variável citada na mensagem (`FICHA_CANAL_ID`, `STATUS_CANAL_ID`, `MISSOES_CANAL_ID`) e se o bot pode ver e escrever nesse canal. |
 | `Não consegui ler o Grimório agora…` | O Firestore não respondeu a tempo. Tente de novo e confira a conexão e a chave do Firebase. |
 
 ## Chave do Firebase (conta de serviço)
