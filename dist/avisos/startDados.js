@@ -25,6 +25,7 @@ export async function startDados(client, channelId) {
             personagem: typeof d.personagem === "string" ? d.personagem : null,
             resultado: typeof d.resultado === "string" ? d.resultado : "",
             criadoEm: d.criadoEm?.toMillis?.() ?? 0,
+            doDiscord: d.origem === "discord",
         };
     }, (lista) => anuncio.update(lista));
 }

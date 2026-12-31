@@ -8,7 +8,7 @@ export function createAjudaCommand(commands) {
         description: "Mostra esta lista de comandos. Também funciona como !comandos e !help.",
         example: "!ajuda",
         async run(message) {
-            const sections = commands.map((c) => ({ name: c.usage, lines: [`${c.description}\nEx.: \`${c.example}\``] }));
+            const sections = commands.filter((c) => !c.hidden).map((c) => ({ name: c.usage, lines: [`${c.description}\nEx.: \`${c.example}\``] }));
             await message.reply({ embeds: packCards({ title: "📖 Comandos do Grimório", footer: "Grimório Arcano" }, sections) });
         },
     };

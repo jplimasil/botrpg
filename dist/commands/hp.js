@@ -5,17 +5,52 @@ import { LINK_HINT, PORTRAIT_FILE, resolveCharacter } from "./personagem.js";
 const SAVE_ERROR = "Não consegui salvar no Grimório agora. Nada foi alterado.";
 const TOO_BIG = "Valor grande demais: até 100 dados, 1.000.000 faces e 1.000.000.000 por número.";
 const SPECS = {
-    dano: { description: "Aplica dano na vida de um personagem (número ou dados).", example: "!dano vagro 2d6+3", sign: -1 },
-    cura: { description: "Cura a vida de um personagem (número ou dados).", example: "!cura aya 15", sign: 1 },
+    dano: { description: "Aplica dano na vida de um personagem (número ou dados).", example: "!dano vagro 2d6+3", resource: "hp", sign: -1 },
+    cura: { description: "Cura a vida de um personagem (número ou dados).", example: "!cura aya 15", resource: "hp", sign: 1, nothing: "já está com a vida cheia" },
+    gastarmana: {
+        short: "!mana -10 NomeDoPersonagem",
+        description: "Tira mana de um personagem (número ou dados). Também funciona como !reduzirmana.",
+        example: "!gastarmana aya 10",
+        aliases: ["reduzirmana"],
+        resource: "mp",
+        sign: -1,
+        nothing: "já está sem mana",
+    },
+    recuperarmana: {
+        short: "!mana +10 NomeDoPersonagem",
+        description: "Devolve mana a um personagem (número ou dados).",
+        example: "!recuperarmana aya 10",
+        resource: "mp",
+        sign: 1,
+        nothing: "já está com a mana cheia",
+    },
+    gastarenergia: {
+        short: "!energia -10 NomeDoPersonagem",
+        description: "Tira energia de um personagem (número ou dados). Também funciona como !reduzirenergia.",
+        example: "!gastarenergia vagro 5",
+        aliases: ["reduzirenergia"],
+        resource: "energia",
+        sign: -1,
+        nothing: "já está sem energia",
+    },
+    recuperarenergia: {
+        short: "!energia +10 NomeDoPersonagem",
+        description: "Devolve energia a um personagem (número ou dados).",
+        example: "!recuperarenergia vagro 5",
+        resource: "energia",
+        sign: 1,
+        nothing: "já está com a energia cheia",
+    },
 };
 export const authorName = (m) => m.member?.displayName ?? m.author.displayName ?? m.author.username ?? "alguém";
-function hpCommand(kind, deps) {
+function hpCommand(kind, deps, apply) {
     const spec = SPECS[kind];
     const usage = `Use \`!${kind} NomeDoPersonagem 12\` ou \`!${kind} NomeDoPersonagem 2d6+3\`` +
         (deps.links ? ` (com ${LINK_HINT}, só \`!${kind} 12\` vale para o seu personagem).` : ".");
-    const noun = { one: "personagem", many: "personagens", usage: `!${kind} NomeDoPersonagem 12` };
+    const noun = { one: "personagem", many: "personagens", usage: spec.short ?? `!${kind} NomeDoPersonagem 12` };
     return {
         name: kind,
+        aliases: spec.aliases,
         usage: deps.links ? `!${kind} [nome] <valor>` : `!${kind} <nome> <valor>`,
         description: spec.description,
         example: spec.example,
@@ -41,13 +76,14 @@ function hpCommand(kind, deps) {
             const c = await resolveCharacter(deps, message, split.name, noun);
             if (!c)
                 return;
-            if (kind === "cura" && c.hp.current >= c.hp.max) {
-                await message.reply({ content: `${safe(c.name)} já está com a vida cheia.` });
+            const now = c[spec.resource];
+            if (spec.nothing && (spec.sign > 0 ? now.current >= now.max : now.current <= 0)) {
+                await message.reply({ content: `${safe(c.name)} ${spec.nothing}.` });
                 return;
             }
             let change;
             try {
-                change = await deps.applyHp(c.id, spec.sign * roll.total);
+                change = await apply(c.id, spec.resource, spec.sign * roll.total);
             }
             catch (err) {
                 console.error(`Falha ao aplicar !${kind} em ${c.id}:`, err);
@@ -70,5 +106,53 @@ function hpCommand(kind, deps) {
 }
 /** !dano e !cura: alteram a vida no Grimório (o site mostra a mudança na hora). */
 export function createHpCommands(deps) {
-    return [hpCommand("dano", deps), hpCommand("cura", deps)];
+    const apply = (id, _key, delta) => deps.applyHp(id, delta);
+    return [hpCommand("dano", deps, apply), hpCommand("cura", deps, apply)];
+}
+const VALOR = String.raw `([+-]?)(\d*d?\d+(?:[+-]\d*d?\d+)*)`;
+const VALOR_ANTES = new RegExp(`^${VALOR}(?:\\s+(.+))?$`, "i");
+const VALOR_DEPOIS = new RegExp(`^(.+)\\s${VALOR}$`, "i");
+/** "-10 aya", "aya +2d6+3" ou "10": separa sinal, valor e nome; sem sinal, é para somar. */
+function parseSigned(args) {
+    // "- 10" e "2d6 + 3" viram "-10" e "2d6+3"; "clone 2 -10" fica como está, porque o 2 é do nome.
+    const text = args.trim().replace(/\s*([+-])\s+(?=[\dd])/gi, (_, sign, at) => (at === 0 || /\d/.test(args.trim()[at - 1]) ? sign : ` ${sign}`));
+    const before = VALOR_ANTES.exec(text);
+    if (before)
+        return { minus: before[1] === "-", value: before[2], name: before[3] ?? "" };
+    const after = VALOR_DEPOIS.exec(text);
+    return after ? { minus: after[2] === "-", value: after[3], name: after[1].trim() } : null;
+}
+/** `!mana -10 aya` tira e `!mana +10 aya` (ou sem sinal) devolve: repassa para o comando de gastar ou de recuperar. */
+function signedCommand(name, example, deps, spend, restore) {
+    const usage = `Use \`!${name} -10 NomeDoPersonagem\` para tirar ou \`!${name} +10 NomeDoPersonagem\` para devolver` +
+        (deps.links ? ` (com ${LINK_HINT}, só \`!${name} -10\` vale para o seu personagem).` : ".");
+    return {
+        name,
+        usage: deps.links ? `!${name} <+ ou -valor> [nome]` : `!${name} <+ ou -valor> <nome>`,
+        description: `Com -, tira ${name}; com + ou sem sinal, devolve (número ou dados).`,
+        example,
+        cooldownMs: 0,
+        async run(message, args) {
+            const p = parseSigned(args);
+            if (!p || (!p.name && !deps.links)) {
+                await message.reply({ content: usage });
+                return;
+            }
+            await (p.minus ? spend : restore).run(message, `${p.name} ${p.value}`.trim());
+        },
+    };
+}
+/** !mana e !energia, e as formas por extenso (!gastarmana, !recuperarmana…), que ficam fora do !ajuda. */
+export function createResourceCommands(deps) {
+    const extenso = (kind) => ({ ...hpCommand(kind, deps, deps.applyResource), hidden: true });
+    const [gastarMana, recuperarMana] = [extenso("gastarmana"), extenso("recuperarmana")];
+    const [gastarEnergia, recuperarEnergia] = [extenso("gastarenergia"), extenso("recuperarenergia")];
+    return [
+        signedCommand("mana", "!mana -10 aya", deps, gastarMana, recuperarMana),
+        signedCommand("energia", "!energia -5 vagro", deps, gastarEnergia, recuperarEnergia),
+        gastarMana,
+        recuperarMana,
+        gastarEnergia,
+        recuperarEnergia,
+    ];
 }

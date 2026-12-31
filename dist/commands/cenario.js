@@ -29,6 +29,23 @@ export function createCenarioCommand(deps) {
         chain = run.catch(() => undefined);
         return run;
     }
+    /** Posta no canal dos cenários e diz onde está; sem esse canal (ou se ele falhar), responde ali mesmo. */
+    async function entregar(message, nome, imagem) {
+        const { canal } = deps;
+        if (canal && canal.id !== message.channelId) {
+            try {
+                await canal.send(imagem);
+            }
+            catch (err) {
+                console.error("Não consegui postar no canal dos cenários (confira CENARIOS_CANAL_ID e as permissões do bot):", err);
+                await message.reply(imagem);
+                return;
+            }
+            await message.reply({ content: `🗺️ **${nome}** está em <#${canal.id}>.` });
+            return;
+        }
+        await message.reply(imagem);
+    }
     async function run(message, args) {
         if (!args) {
             await message.reply({ content: "Use `!cenario NomeDoCenário`." });
@@ -61,7 +78,10 @@ export function createCenarioCommand(deps) {
         }
         try {
             const { png, count } = await job;
-            await message.reply({ content: summary(scenario, count), files: [{ attachment: png, name: `cenario-${slug(scenario.name)}.png` }] });
+            await entregar(message, scenario.name, {
+                content: summary(scenario, count),
+                files: [{ attachment: png, name: `cenario-${slug(scenario.name)}.png` }],
+            });
         }
         catch (err) {
             console.error(`Falha ao desenhar o cenário ${scenario.id}:`, err);

@@ -16,7 +16,7 @@ export function createDadosAnnouncer(send) {
             const maisNova = lista.reduce((n, r) => Math.max(n, r.criadoEm), ultima ?? 0);
             if (ultima !== null) {
                 const desde = ultima;
-                const novas = lista.filter((r) => r.criadoEm >= desde && !vistas.has(r.id)).sort((a, b) => a.criadoEm - b.criadoEm);
+                const novas = lista.filter((r) => !r.doDiscord && r.criadoEm >= desde && !vistas.has(r.id)).sort((a, b) => a.criadoEm - b.criadoEm);
                 for (const r of novas)
                     send(linhasRolagem(r));
             }
