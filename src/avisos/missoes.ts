@@ -1,10 +1,12 @@
-import { safe } from "../characters/embeds/format.js";
+import { escapeMarkdown, type APIEmbed } from "discord.js";
+import { num, safe } from "../characters/embeds/format.js";
 import { clip } from "../util/text.js";
 
 /** Uma missão do mural do Grimório (`missoes/{id}`), do jeito que o bot precisa. */
 export interface MissaoBot {
   id: string;
   titulo: string;
+  descricao: string;
   recompensa: string;
   dificuldade: number;
   nivel: number | null;
@@ -25,38 +27,56 @@ export interface AceiteBot {
 
 export interface Mensagem {
   content: string;
+  embeds: APIEmbed[];
   files: { attachment: Buffer; name: string }[];
 }
 
-/** Limite de texto e de anexos de uma mensagem do Discord. */
+/** Limite de texto de uma mensagem do Discord. */
 const MAX_CONTENT = 2000;
-const MAX_FILES = 10;
+/** A história inteira fica no site; no cartaz vai só o começo. */
+const MAX_DESCRICAO = 600;
+/** Barra lateral do cartaz: do bronze ao vermelho-sangue, conforme a dificuldade. */
+const CORES = [0x8c6d3f, 0xc9a24d, 0xc7782e, 0xa83a24, 0x7a0f16];
 const IMAGEM = /^data:image\/(webp|jpeg);base64,([A-Za-z0-9+/=]+)$/;
 
-const caveiras = (n: number) => "☠".repeat(Math.min(5, Math.max(1, Math.round(n))));
+const grau = (n: number) => Math.min(5, Math.max(1, Math.round(n) || 1));
 
-function linhaMissao(m: MissaoBot): string {
-  const partes = [caveiras(m.dificuldade)];
-  if (m.nivel !== null) partes.push(`nível ${m.nivel}`);
-  if (m.recompensa) partes.push(`Recompensa: ${safe(m.recompensa)}`);
-  if (m.contratante) partes.push(`Quem pediu: ${safe(m.contratante)}`);
-  if (m.local) partes.push(`Local: ${safe(m.local)}`);
-  return `• **${safe(m.titulo)}** — ${partes.join(" · ")}`;
+/** O cartaz de uma missão: um cartão com os dados em campos e a imagem grande embaixo. */
+function cartaz(m: MissaoBot, arquivo: string | null): APIEmbed {
+  const dificuldade = grau(m.dificuldade);
+  const campo = (name: string, value: string, inline = true) => (value ? [{ name, value, inline }] : []);
+  const descricao = escapeMarkdown(clip(m.descricao.trim().replace(/\n{3,}/g, "\n\n"), MAX_DESCRICAO), { maskedLink: true });
+  return {
+    title: safe(m.titulo) || "Missão sem nome",
+    color: CORES[dificuldade - 1],
+    ...(descricao ? { description: descricao } : {}),
+    fields: [
+      ...campo("Dificuldade", `${"☠️".repeat(dificuldade)} (${dificuldade} de 5)`),
+      ...campo("Nível recomendado", m.nivel === null ? "Qualquer" : num(m.nivel)),
+      ...campo("💰 Recompensa", safe(m.recompensa, 300), false),
+      ...campo("Quem pediu", safe(m.contratante)),
+      ...campo("Local", safe(m.local)),
+    ],
+    ...(arquivo ? { image: { url: `attachment://${arquivo}` } } : {}),
+    footer: { text: "Aceite no Grimório, na aba Missões" },
+  };
 }
 
-/** "Novas missões foram encontradas", uma linha por missão, com as imagens anexadas. */
-export function mensagemMissoes(lista: MissaoBot[]): Mensagem {
-  const titulo =
+/** Uma mensagem por missão, cada uma com o seu cartaz; o anúncio vai em cima da primeira. */
+export function mensagensMissoes(lista: MissaoBot[]): Mensagem[] {
+  const anuncio =
     lista.length === 1
       ? "📜 **Uma nova missão foi encontrada no mural da taberna!**"
-      : "📜 **Novas missões foram encontradas no mural da taberna!**";
-  const files: Mensagem["files"] = [];
-  for (const m of lista) {
+      : `📜 **${lista.length} novas missões foram encontradas no mural da taberna!**`;
+  return lista.map((m, i) => {
     const match = m.imagem ? IMAGEM.exec(m.imagem) : null;
-    if (!match || files.length >= MAX_FILES) continue;
-    files.push({ attachment: Buffer.from(match[2], "base64"), name: `missao-${files.length + 1}.${match[1] === "jpeg" ? "jpg" : "webp"}` });
-  }
-  return { content: clip([titulo, ...lista.map(linhaMissao)].join("\n"), MAX_CONTENT), files };
+    const name = match ? `missao.${match[1] === "jpeg" ? "jpg" : "webp"}` : null;
+    return {
+      content: i === 0 ? anuncio : "",
+      embeds: [cartaz(m, name)],
+      files: match && name ? [{ attachment: Buffer.from(match[2], "base64"), name }] : [],
+    };
+  });
 }
 
 /** "⚔️ Akira aceitou a missão O Ladrão de Velmor", uma linha por aceite. */
@@ -73,7 +93,7 @@ export interface MissoesAnnouncer {
 
 /**
  * Anuncia no Discord as missões novas do mural e quem as aceitou. Missões criadas em sequência (dentro de
- * `esperaMs`) saem numa mensagem só. Depois de enviar, marca no Grimório (`anunciada` / `anunciado`): assim, com o
+ * `esperaMs`) saem juntas, uma mensagem com cartaz para cada. Depois de enviar, marca no Grimório (`anunciada` / `anunciado`): assim, com o
  * bot desligado, o que ficou para trás sai quando ele ligar, e nada é anunciado duas vezes.
  */
 export function createMissoesAnnouncer(deps: {
@@ -96,14 +116,21 @@ export function createMissoesAnnouncer(deps: {
     timerMissoes = null;
     const novas = atuais.filter((m) => !m.anunciada && !enviadas.has(m.id));
     if (!novas.length) return;
-    try {
-      await deps.send(mensagemMissoes(novas));
-    } catch (e) {
-      console.error("Avisos: falha ao anunciar missões:", e);
-      return;
+    const mensagens = mensagensMissoes(novas);
+    const prontas: string[] = [];
+    // Em ordem; se uma falhar, as que já saíram ficam marcadas e as outras tentam de novo depois.
+    for (const [i, m] of novas.entries()) {
+      try {
+        await deps.send(mensagens[i]);
+      } catch (e) {
+        console.error("Avisos: falha ao anunciar missões:", e);
+        break;
+      }
+      enviadas.add(m.id);
+      prontas.push(m.id);
     }
-    for (const m of novas) enviadas.add(m.id);
-    await deps.marcarMissoes(novas.map((m) => m.id)).catch((e: unknown) => console.error("Avisos: falha ao marcar missões:", e));
+    if (!prontas.length) return;
+    await deps.marcarMissoes(prontas).catch((e: unknown) => console.error("Avisos: falha ao marcar missões:", e));
   };
 
   const flushAceites = async () => {
@@ -114,7 +141,7 @@ export function createMissoesAnnouncer(deps: {
     if (!novos.length) return;
     const titulos = new Map(atuais.map((m) => [m.id, m.titulo]));
     try {
-      await deps.send({ content: clip(mensagemAceites(novos, titulos).join("\n"), MAX_CONTENT), files: [] });
+      await deps.send({ content: clip(mensagemAceites(novos, titulos).join("\n"), MAX_CONTENT), embeds: [], files: [] });
     } catch (e) {
       console.error("Avisos: falha ao anunciar aceites:", e);
       return;

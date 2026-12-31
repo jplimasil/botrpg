@@ -28,7 +28,7 @@ describe("canal de cada aviso", () => {
       fetch: async (id: string) => ({
         name: id,
         isSendable: () => true,
-        send: async ({ content }: { content: string }) => void enviados.push([id, content]),
+        send: async ({ content, embeds = [] }: { content: string; embeds?: unknown[] }) => void enviados.push([id, content + embeds.map((e) => JSON.stringify(e)).join("")]),
       }),
     },
   } as unknown as Client<true>;
