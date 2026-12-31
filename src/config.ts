@@ -12,6 +12,8 @@ export interface Config {
   cenariosChannelId?: string;
   /** Canal das rolagens da aba Dados do site; sem ele, elas não são postadas. */
   dadosChannelId?: string;
+  /** Canal das cópias de segurança; sem ele, o bot não faz cópias. */
+  backupChannelId?: string;
   /** Arquivo com o personagem de cada conta do Discord (!eu sou). */
   linksFile: string;
 }
@@ -43,5 +45,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     missoesChannelId: canal(env, "MISSOES_CANAL_ID") ?? avisosChannelId,
     cenariosChannelId: canal(env, "CENARIOS_CANAL_ID"),
     dadosChannelId: canal(env, "DADOS_CANAL_ID"),
+    backupChannelId: canal(env, "BACKUP_CANAL_ID"),
   };
 }

@@ -75,6 +75,7 @@ O bot escuta o Grimório em tempo real e avisa num canal quando algo muda na fic
 Como funciona:
 
 - **Um canal para cada assunto:** `FICHA_CANAL_ID` (nível, conquistas, vida baixa, dano e cura), `STATUS_CANAL_ID` (aumentos de status e buffs liberados) e `MISSOES_CANAL_ID` (Mural de Missões). Sem `STATUS_CANAL_ID`, os status saem junto das fichas; o que mais ficar sem canal sai em `AVISOS_CANAL_ID`.
+- **Cópia de segurança:** com `BACKUP_CANAL_ID`, o bot posta um arquivo com as fichas e o resto da campanha 1 hora depois da última mudança nas fichas (o fim do jogo), ou na hora com `!backup`. Só posta se algo mudou. Para restaurar uma ficha: site → Mestre do Universo → Cópia de segurança.
 - **Quem caiu (0 de vida):** sai em `AVISOS_CANAL_ID`, e não no canal das fichas.
 - **Imagens do `!cenario`:** com `CENARIOS_CANAL_ID`, saem sempre nesse canal, e quem pediu em outro recebe o link dele.
 - **Ligar:** coloque o ID do canal em `AVISOS_CANAL_ID` no `.env` e reinicie o bot. Para copiar o ID, ative o **Modo desenvolvedor** no Discord (Configurações → Avançado) e clique com o botão direito no canal → **Copiar ID do canal**. Sem essa linha, os avisos ficam desligados.
@@ -124,6 +125,7 @@ STATUS_CANAL_ID=id_do_canal_de_status    # opcional
 MISSOES_CANAL_ID=id_do_canal_das_missoes # opcional
 CENARIOS_CANAL_ID=id_do_canal_dos_mapas  # opcional: imagens do !cenario
 FICHA_CANAL_ID=id_do_canal_das_fichas    # opcional: avisos das fichas (sem ela, usam AVISOS_CANAL_ID)
+BACKUP_CANAL_ID=id_do_canal_de_backup    # opcional: cópias de segurança (deixe o canal só para o Mestre)
 DADOS_CANAL_ID=id_do_canal_dos_dados     # opcional: rolagens da aba Dados do site (sem ela, não são postadas)
 GOOGLE_APPLICATION_CREDENTIALS=C:\Users\voce\chaves\altair-bot.json
 ```

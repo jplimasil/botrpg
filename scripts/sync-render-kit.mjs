@@ -42,6 +42,12 @@ const groups = [
     to: "src/dados/kit",
     files: ["lib/rollem/LICENSE", "lib/rollem/rollem.js", "lib/rollem/rollem.d.ts", "lib/rollem/random.ts", "features/dados/rolar.ts", "features/dados/legivel.ts"],
   },
+  {
+    // O formato da cópia de segurança, que o site lê.
+    from: "",
+    to: "src/backup/kit",
+    files: ["features/backup/arquivo.ts"],
+  },
 ];
 
 if (!existsSync(grimorioSrc)) {

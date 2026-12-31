@@ -27,6 +27,11 @@ describe("loadConfig", () => {
     expect(loadConfig({ DISCORD_TOKEN: "abc", VINCULOS_ARQUIVO: " /dados/v.json " }).linksFile).toBe("/dados/v.json");
   });
 
+  it("BACKUP_CANAL_ID liga as cópias de segurança", () => {
+    expect(loadConfig({ DISCORD_TOKEN: "x" }).backupChannelId).toBeUndefined();
+    expect(loadConfig({ DISCORD_TOKEN: "x", BACKUP_CANAL_ID: "111111111111111111" }).backupChannelId).toBe("111111111111111111");
+  });
+
   it("recusa um canal que não é um ID", () => {
     expect(() => loadConfig({ DISCORD_TOKEN: "abc", AVISOS_CANAL_ID: "#geral" })).toThrow("AVISOS_CANAL_ID deve ser o ID do canal");
   });
