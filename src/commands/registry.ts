@@ -38,6 +38,8 @@ export interface Command {
   example: string;
   /** Espera própria entre usos no mesmo canal; 0 desliga (ex.: golpes seguidos em combate). */
   cooldownMs?: number;
+  /** Funciona, mas não aparece no !ajuda (há uma forma mais curta de fazer o mesmo). */
+  hidden?: boolean;
   run(message: MessageLike, args: string): Promise<void>;
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizeCharacter } from "../../characters/kit/lib/normalizeCharacter.js";
 import { createAjudaCommand } from "../ajuda.js";
 import { createHpCommands, createResourceCommands } from "../hp.js";
+import { memoryLinkStore } from "../../links/store.js";
 import { createRegistry, type Command, type MessageLike, type ReplyOptions } from "../registry.js";
 
 const vagro = normalizeCharacter({ id: "v1", name: "Vagro", hp: { current: 1200, max: 2000 }, retrato: "data:image/png;base64,xx" });
@@ -117,8 +118,7 @@ describe("!dano e !cura", () => {
     const [card] = (await run("!ajuda")).replies[0].embeds ?? [];
     expect(card.fields?.map((f) => f.name)).toEqual([
       "!dano <nome> <valor>", "!cura <nome> <valor>",
-      "!gastarmana <nome> <valor>", "!recuperarmana <nome> <valor>",
-      "!gastarenergia <nome> <valor>", "!recuperarenergia <nome> <valor>", "!ajuda"]);
+      "!mana <+ ou -valor> <nome>", "!energia <+ ou -valor> <nome>", "!ajuda"]);
     expect(card.fields?.[0].value).toBe("Aplica dano na vida de um personagem (número ou dados).\nEx.: `!dano vagro 2d6+3`");
   });
 });
@@ -156,5 +156,51 @@ describe("mana e energia", () => {
     expect((await cheia.run("!recuperarmana maga 3")).replies[0].content).toBe("Maga já está com a mana cheia.");
     expect(deps.applyResource).not.toHaveBeenCalled();
     expect(cheia.deps.applyResource).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["!mana -10 maga", "mp", -10],
+    ["!mana +10 maga", "mp", 10],
+    ["!mana 10 maga", "mp", 10],
+    ["!mana maga -10", "mp", -10],
+    ["!mana maga 10", "mp", 10],
+    ["!mana - 10 maga", "mp", -10],
+    ["!mana -2d6+3 maga", "mp", -11],
+    ["!mana -2d6 + 3 maga", "mp", -11],
+    ["!energia +5 maga", "energia", 5],
+  ])("%s", async (texto, recurso, delta) => {
+    const { run, deps } = comMaga();
+    await run(texto);
+    expect(deps.applyResource.mock.calls).toEqual([["m1", recurso, delta]]);
+  });
+
+  it("nome com espaço e número", async () => {
+    const clone = normalizeCharacter({ id: "c2", name: "Clone 2", mp: { current: 30, max: 40 } });
+    const { run, deps } = setup({ list: vi.fn(async () => [clone]) });
+    await run("!mana -10 clone 2");
+    await run("!mana clone 2 -10");
+    expect(deps.applyResource.mock.calls).toEqual([["c2", "mp", -10], ["c2", "mp", -10]]);
+  });
+
+  it("só o valor vale para o personagem do !eu sou", async () => {
+    const links = memoryLinkStore({ u1: { characterId: "m1", linkedAt: "" } });
+    const { run, deps } = setup({ list: vi.fn(async () => [maga]), links });
+    await run("!mana -10");
+    expect(deps.applyResource).toHaveBeenCalledWith("m1", "mp", -10);
+  });
+
+  it("sem !eu sou, só o valor ensina a forma curta", async () => {
+    const { run } = setup({ list: vi.fn(async () => [maga]), links: memoryLinkStore() });
+    expect((await run("!mana -10")).replies[0].content).toContain("Use `!mana -10 NomeDoPersonagem` ou diga quem você é");
+    expect((await run("!energia 10")).replies[0].content).toContain("Use `!energia +10 NomeDoPersonagem` ou diga quem você é");
+  });
+
+  it("sem valor explica o uso", async () => {
+    const { run, deps } = comMaga();
+    const uso = "Use `!mana -10 NomeDoPersonagem` para tirar ou `!mana +10 NomeDoPersonagem` para devolver.";
+    expect((await run("!mana")).replies[0].content).toBe(uso);
+    expect((await run("!mana maga")).replies[0].content).toBe(uso);
+    expect((await run("!mana -10")).replies[0].content).toBe(uso);
+    expect(deps.applyResource).not.toHaveBeenCalled();
   });
 });
