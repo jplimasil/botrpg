@@ -41,7 +41,7 @@ describe("rolar digitando no Discord", () => {
       const { ouvir, gravar } = setup();
       const { m, reply } = msg(texto);
       await ouvir(m);
-      expect(reply).toHaveBeenCalledWith({ content: "🎲 **Akira** (Ana da Mesa): ` 14 ` ⟵ [14] 1d20", allowedMentions: { parse: [], repliedUser: false } });
+      expect(reply).toHaveBeenCalledWith({ content: "🎲 **Akira** (Ana da Mesa)\n### Total: 14\n-# 1d20 (14)", allowedMentions: { parse: [], repliedUser: false } });
       expect(gravar).toHaveBeenCalledWith({
         uid: "discord:10",
         autor: "Ana da Mesa",
@@ -59,7 +59,7 @@ describe("rolar digitando no Discord", () => {
     const { m, reply } = msg("3#d6+1 dano");
     await ouvir(m);
     expect(gravar).toHaveBeenCalledWith(expect.objectContaining({ expressao: "3#d6+1 dano" }));
-    expect(reply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("🎲 **Akira** (Ana da Mesa):\n'dano', ` 7 ` ⟵ [**6**] 1d6 + 1\n") }));
+    expect(reply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("🎲 **Akira** (Ana da Mesa)\ndano: **7** ⟵ 1d6 (**6**) + 1\n") }));
   });
 
   it("sem !eu sou, ou com a ficha apagada, rola com o nome da pessoa", async () => {

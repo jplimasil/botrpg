@@ -12,12 +12,12 @@ const rolagem = (id: string, ms: number, over: Partial<RolagemBot> = {}): Rolage
 });
 
 describe("mensagem da rolagem", () => {
-  it("nome na frente, no formato do Rollem", () => {
-    expect(linhasRolagem(rolagem("a", 1))).toEqual(["🎲 **Akira** (Ana): 'força', ` 13 ` ⟵ [**6**, 4, 3, ~~2~~] 4d6kh3"]);
-    expect(linhasRolagem(rolagem("a", 1, { personagem: null }))[0]).toMatch(/^🎲 \*\*Ana\*\*: 'força'/);
+  it("quem rolou, o total em destaque e a conta pequena embaixo", () => {
+    expect(linhasRolagem(rolagem("a", 1))).toEqual(["🎲 **Akira** (Ana)", "### força: 13", "-# 4d6kh3 (**6**, 4, 3, ~~2~~)"]);
+    expect(linhasRolagem(rolagem("a", 1, { personagem: null, resultado: "` 14 ` ⟵ [14] 1d20" }))).toEqual(["🎲 **Ana**", "### Total: 14", "-# 1d20 (14)"]);
   });
   it("várias rolagens vão uma por linha, abaixo do nome", () => {
-    expect(linhasRolagem(rolagem("a", 1, { resultado: "` 3 ` ⟵ [3] 1d8\n` 4 ` ⟵ [4] 1d8" }))).toEqual(["🎲 **Akira** (Ana):", "` 3 ` ⟵ [3] 1d8", "` 4 ` ⟵ [4] 1d8"]);
+    expect(linhasRolagem(rolagem("a", 1, { resultado: "` 3 ` ⟵ [3] 1d8\n` 4 ` ⟵ [4] 1d8" }))).toEqual(["🎲 **Akira** (Ana)", "**3** ⟵ 1d8 (3)", "**4** ⟵ 1d8 (4)"]);
   });
 });
 
@@ -33,7 +33,7 @@ describe("anúncio das rolagens", () => {
     expect(send).not.toHaveBeenCalled();
     a.update([rolagem("c", 30, { autor: "C", personagem: null }), rolagem("b", 20, { autor: "B", personagem: null }), rolagem("velha", 10)]);
     a.update([rolagem("c", 30), rolagem("b", 20), rolagem("velha", 10)]);
-    expect(send.mock.calls.map(([l]) => l[0].slice(0, 8))).toEqual(["🎲 **B**:", "🎲 **C**:"].map((t) => t.slice(0, 8)));
+    expect(send.mock.calls.map(([l]) => l[0])).toEqual(["🎲 **B**", "🎲 **C**"]);
   });
 
   it("mesa ainda sem rolagens: a primeira sai", () => {
