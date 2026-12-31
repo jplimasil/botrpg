@@ -81,8 +81,8 @@ export async function startMissoes(client, channelId) {
         return null;
     // Missões novas (com as imagens) e quem aceitou; depois de enviar, marca no Grimório.
     const missoes = createMissoesAnnouncer({
-        send: async ({ content, files }) => {
-            await channel.send({ content, files, allowedMentions: { parse: [] } });
+        send: async ({ content, embeds, files }) => {
+            await channel.send({ content, embeds, files, allowedMentions: { parse: [] } });
         },
         marcarMissoes: async (ids) => {
             const batch = db.batch();
@@ -101,6 +101,7 @@ export async function startMissoes(client, channelId) {
         listenCollection("missoes", (id, d) => ({
             id,
             titulo: typeof d.titulo === "string" ? d.titulo : "",
+            descricao: typeof d.descricao === "string" ? d.descricao : "",
             recompensa: typeof d.recompensa === "string" ? d.recompensa : "",
             dificuldade: typeof d.dificuldade === "number" ? d.dificuldade : 1,
             nivel: typeof d.nivel === "number" ? d.nivel : null,
