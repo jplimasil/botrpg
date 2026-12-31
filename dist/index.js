@@ -3,6 +3,11 @@ import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
 import { startFichas, startMissoes } from "./avisos/start.js";
 import { startDados } from "./avisos/startDados.js";
 import { listCharacters, loadStatus } from "./characters/load.js";
+import { createBackup } from "./backup/backup.js";
+import { startBackup } from "./backup/start.js";
+import { lerBanco } from "./backup/ler.js";
+import { fileMarca } from "./backup/marca.js";
+import { createBackupCommand } from "./commands/backup.js";
 import { createAjudaCommand } from "./commands/ajuda.js";
 import { createBuffsCommand } from "./commands/buffs.js";
 import { createCenarioCommand } from "./commands/cenario.js";
@@ -48,6 +53,18 @@ function canalDosCenarios(id) {
         },
     };
 }
+const backup = config.backupChannelId
+    ? createBackup({
+        ler: lerBanco,
+        marca: fileMarca("data/backup.json"),
+        enviar: async (msg) => {
+            const channel = await client.channels.fetch(config.backupChannelId);
+            if (!channel?.isSendable())
+                throw new Error("não posso escrever no canal de BACKUP_CANAL_ID");
+            await channel.send({ ...msg, allowedMentions: NO_MENTIONS });
+        },
+    })
+    : null;
 const commands = [
     createEuCommand({ list: listCharacters, links }),
     ...createCharacterCommands(characterDeps),
@@ -57,6 +74,7 @@ const commands = [
     createRankingCommand({ list: listCharacters }),
     createCenarioCommand({ list: listScenarios, load: loadScenarioData, render: renderScenario, canal: canalDosCenarios(config.cenariosChannelId) }),
     createBuffsCommand(),
+    ...(backup ? [createBackupCommand(backup)] : []),
 ];
 commands.push(createAjudaCommand(commands));
 const registry = createRegistry(commands);
@@ -77,6 +95,10 @@ client.once(Events.ClientReady, (c) => {
         void startMissoes(c, missoesChannelId);
     else
         console.log("Avisos das missões desligados (defina MISSOES_CANAL_ID no .env para ligar).");
+    if (backup)
+        startBackup(backup);
+    else
+        console.log("Cópias de segurança desligadas (defina BACKUP_CANAL_ID no .env para ligar).");
     if (avisosChannelId)
         void startTerminalChannel(c, avisosChannelId);
 });

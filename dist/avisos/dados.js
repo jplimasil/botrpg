@@ -1,10 +1,24 @@
 import { safe } from "../characters/embeds/format.js";
-/** "🎲 **Akira** (Ana): ` 13 ` ⟵ …"; com várias linhas, o nome vai em cima. */
+import { lerLinha } from "../dados/kit/features/dados/legivel.js";
+/**
+ * Quem rolou em cima, o total grande e a conta em letra pequena. Com várias rolagens juntas (N#, group#), cada uma
+ * fica numa linha só.
+ */
 export function linhasRolagem(r) {
     const autor = safe(r.autor) || "Alguém";
-    const nome = r.personagem === null ? `🎲 **${autor}**:` : `🎲 **${safe(r.personagem)}** (${autor}):`;
+    const nome = r.personagem === null ? `🎲 **${autor}**` : `🎲 **${safe(r.personagem)}** (${autor})`;
     const linhas = r.resultado.split("\n");
-    return linhas.length === 1 ? [`${nome} ${linhas[0]}`] : [nome, ...linhas];
+    if (linhas.length === 1) {
+        const l = lerLinha(linhas[0]);
+        return l ? [nome, `### ${l.rotulo ?? "Total"}: ${l.total}`, `-# ${l.conta}`] : [nome, linhas[0]];
+    }
+    return [
+        nome,
+        ...linhas.map((linha) => {
+            const l = lerLinha(linha);
+            return l ? `${l.rotulo ? `${l.rotulo}: ` : ""}**${l.total}** ⟵ ${l.conta}` : linha;
+        }),
+    ];
 }
 /** Posta cada rolagem nova uma vez. As feitas antes de o bot ligar ficam só no site. */
 export function createDadosAnnouncer(send) {

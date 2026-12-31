@@ -25,5 +25,6 @@ export function loadConfig(env = process.env) {
         missoesChannelId: canal(env, "MISSOES_CANAL_ID") ?? avisosChannelId,
         cenariosChannelId: canal(env, "CENARIOS_CANAL_ID"),
         dadosChannelId: canal(env, "DADOS_CANAL_ID"),
+        backupChannelId: canal(env, "BACKUP_CANAL_ID"),
     };
 }
